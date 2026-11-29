@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { logError } from "@/lib/logger";
-import { saveSubmission } from "@/lib/submissions";
+import { saveSubmission, submissionMessage } from "@/lib/submissions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-rules";
 import { parseUploadForm, UploadError } from "@/lib/uploads";
 
@@ -13,31 +13,38 @@ const FORM_OVERHEAD_BYTES = 1024 * 1024;
 // The submit page posts here as a plain form, so every answer is a redirect: to My Submissions, or back to the form
 // with the reason. Only IDs and the category go back into the URL, never what the student typed. The location is relative,
 // so the browser stays on the host it used; the server's own URL (for example localhost behind a proxy) would drop the session.
-const see = (location: string) => new Response(null, { status: 303, headers: { Location: location } });
+// Fix list U7: the form's script asks for JSON (Accept: application/json) and gets the same answers as data, so a refusal
+// leaves the page and every typed field as they are: { ok: true, location } or { ok: false, reason, message }. A message is
+// one of the fixed texts of submissionMessage, never what was typed.
+type Reply = { json: boolean };
+const see = (reply: Reply, location: string, ok = true) =>
+  reply.json ? Response.json({ ok, location }) : new Response(null, { status: 303, headers: { Location: location } });
 
-function backToForm(reason: string, courseId?: string, category?: string) {
+function backToForm(reply: Reply, reason: string, courseId?: string, category?: string, status = 400) {
+  if (reply.json) return Response.json({ ok: false, reason, message: submissionMessage(reason) }, { status });
   const query = new URLSearchParams({ error: reason });
   if (courseId) query.set("courseId", courseId);
   if (category) query.set("category", category);
-  return see(`/submit?${query}`);
+  return see(reply, `/submit?${query}`);
 }
 
 export async function POST(request: Request) {
+  const reply = { json: (request.headers.get("accept") ?? "").includes("application/json") };
   const user = await getCurrentUser();
   if (!user) {
     logError("unauthorized_access", { route: ROUTE, role: "anonymous" });
-    return see(`/login?next=${encodeURIComponent("/submit")}`);
+    return see(reply, `/login?next=${encodeURIComponent("/submit")}`, false);
   }
   if (Number(request.headers.get("content-length")) > MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES) {
     logError("submission_refused", { reason: "file_too_large", userId: user.id });
-    return backToForm("file_too_large");
+    return backToForm(reply, "file_too_large", undefined, undefined, 413);
   }
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
     logError("submission_refused", { reason: "invalid_form", userId: user.id });
-    return backToForm("invalid_form");
+    return backToForm(reply, "invalid_form");
   }
   const rawCourseId = form.get("courseId");
   const rawCategory = form.get("category");
@@ -47,14 +54,14 @@ export async function POST(request: Request) {
   try {
     const { file, ...fields } = parseUploadForm(form);
     await saveSubmission(user.id, { ...fields, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
-    return see("/my-submissions?submitted=1");
+    return see(reply, "/my-submissions?submitted=1");
   } catch (error) {
     if (error instanceof UploadError) {
       // Storage and record failures are already logged with their cause by the upload service.
       if (error.status < 500) logError("submission_refused", { ...context, reason: error.reason });
-      return backToForm(error.reason, courseId, category);
+      return backToForm(reply, error.reason, courseId, category, error.status);
     }
     logError("submission_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });
-    return backToForm("submission_failed", courseId, category);
+    return backToForm(reply, "submission_failed", courseId, category, 500);
   }
 }

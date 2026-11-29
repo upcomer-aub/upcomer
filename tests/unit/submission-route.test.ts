@@ -3,17 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { saveSubmission, getCurrentUser } = vi.hoisted(() => ({ saveSubmission: vi.fn(), getCurrentUser: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
-vi.mock("@/lib/submissions", () => ({ saveSubmission }));
+// The real messages (fix list U7 sends them as JSON); only saving is mocked.
+vi.mock("@/lib/submissions", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/submissions")>(), saveSubmission }));
 import { POST } from "@/app/api/submissions/route";
 import { UploadError } from "@/lib/uploads";
 
 const pdf = Buffer.from("%PDF-1.4\nexample");
-function submit(fields: Record<string, string> = {}, file: File | null = new File([pdf], "my-final.pdf")) {
+function submit(fields: Record<string, string> = {}, file: File | null = new File([pdf], "my-final.pdf"), headers: Record<string, string> = {}) {
   const form = new FormData();
   for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Secret Title", ...fields })) form.set(name, value);
   if (file) form.set("file", file);
-  return new Request("http://localhost/api/submissions", { method: "POST", body: form });
+  return new Request("http://localhost/api/submissions", { method: "POST", body: form, headers });
 }
+const asJson = { Accept: "application/json" };
 // Relative, so the browser keeps the host it used.
 const location = (response: Response) => response.headers.get("location");
 
@@ -69,6 +71,37 @@ describe("submission route", () => {
     saveSubmission.mockRejectedValue(new TypeError("boom"));
     expect(location(await POST(submit()))).toBe("/submit?error=submission_failed&courseId=course-a&category=EXAM");
     expect(logged()).toEqual([expect.objectContaining({ event: "submission_failed", level: "error", errorType: "TypeError", userId: "student-a" })]);
+  });
+  // Fix list U7: the form's script asks for JSON, so a refusal does not reload the page and nothing typed is lost.
+  describe("answering the form's script with JSON", () => {
+    it("gives the page to go to after a saved submission", async () => {
+      const response = await POST(submit({}, new File([pdf], "my-final.pdf"), asJson));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true, location: "/my-submissions?submitted=1" });
+    });
+    it("gives the reason of a refusal as a fixed message, never what was typed", async () => {
+      saveSubmission.mockRejectedValue(new UploadError("unsupported_type", "Only PDF files can be submitted."));
+      const response = await POST(submit({}, new File([pdf], "notes.docx"), asJson));
+      expect(response.status).toBe(415);
+      const body = await response.json();
+      expect(body).toEqual({ ok: false, reason: "unsupported_type", message: "Only PDF files can be submitted." });
+      expect(JSON.stringify(body)).not.toMatch(/Secret Title|notes\.docx|course-a/);
+    });
+    it("refuses a missing title, and says so", async () => {
+      const response = await POST(submit({ title: "" }, undefined, asJson));
+      expect(await response.json()).toMatchObject({ ok: false, reason: "invalid_fields" });
+      expect(saveSubmission).not.toHaveBeenCalled();
+    });
+    it("sends a visitor to log in", async () => {
+      getCurrentUser.mockResolvedValue(null);
+      expect(await (await POST(submit({}, undefined, asJson))).json()).toEqual({ ok: false, location: "/login?next=%2Fsubmit" });
+    });
+    it("says when the file could not be saved", async () => {
+      saveSubmission.mockRejectedValue(new TypeError("boom"));
+      const response = await POST(submit({}, undefined, asJson));
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ ok: false, reason: "submission_failed", message: "The file could not be saved. Please try again." });
+    });
   });
   it("never echoes an unknown category back", async () => {
     saveSubmission.mockRejectedValue(new UploadError("invalid_fields", "Choose whether this is an exam or a material."));

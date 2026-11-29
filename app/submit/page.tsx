@@ -14,7 +14,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   return <><Link className="back" href="/my-submissions">← My Submissions</Link>
     <h1>Submit an Exam or Material</h1>
     <p className="muted">Share a past exam or course material you have. An admin reviews it before other students can see it.</p>
-    {error && <p className="notice error" role="alert">{submissionMessage(error)}</p>}
-    <SubmissionForm courses={courses} terms={terms} initialCourseId={courseId} initialCategory={category === "MATERIAL" ? "MATERIAL" : "EXAM"} />
+    {/* The reason of a refusal without JavaScript shows inside the form, so it goes away while the next try is sent (fix list U7). */}
+    <SubmissionForm courses={courses} terms={terms} initialCourseId={courseId} initialCategory={category === "MATERIAL" ? "MATERIAL" : "EXAM"}
+      initialError={error ? submissionMessage(error) : ""} />
   </>;
 }

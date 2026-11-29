@@ -1,6 +1,7 @@
 import { saveMockExamAction, startMockExamAction } from "@/app/courses/[courseId]/mock-exams/actions";
 import { MockAnswerBox } from "@/components/mock-answer-box";
 import { MockExamTimer } from "@/components/mock-exam-timer";
+import { MockSubmitButton } from "@/components/mock-submit-button";
 import type { MockExamView } from "@/lib/mock-exams";
 import { timeLimitLabel } from "@/lib/mock-exam-timing";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
@@ -52,7 +53,8 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
       ? <p className="muted">{exam.timedOut ? "Time ran out, so the answers saved by then were submitted. They are locked." : "Submitted. Your answers are locked."}{exam.markedAt && " Each answer is marked only against the key points an admin wrote for the question; a question without a key is not marked."}</p>
       : <div className={styles.actions}>
         <button className="button" type="submit" name="intent" value="save">Save progress</button>
-        <button className="button" type="submit" name="intent" value="submit">Submit exam</button>
+        {/* Asks first when answers are blank (fix list U5). */}
+        <MockSubmitButton />
         <p className="muted">Submitting saves your answers and locks them. You can&apos;t change them afterwards.</p>
       </div>}
   </form>;

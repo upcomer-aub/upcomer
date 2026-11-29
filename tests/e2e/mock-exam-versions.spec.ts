@@ -86,6 +86,7 @@ test("an alternative keeps the settings and changes every question, also after s
   const settings = await settingsLine(page).textContent();
   // Submit version 1 first: an alternative is mostly wanted after finishing an exam.
   await page.getByRole("textbox", { name: "Your answer to question 1", exact: true }).fill("Detects corrupted segments.");
+  page.once("dialog", dialog => dialog.accept()); // Fix list U5: submitting with blank answers asks first.
   await page.getByRole("button", { name: "Submit exam" }).click();
   await expect(status(page)).toHaveText("Your exam was submitted.");
 

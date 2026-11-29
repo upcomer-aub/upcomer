@@ -126,6 +126,7 @@ test("practice, admin review, deterministic grading and opt-in AI feedback", asy
     await expect(admin.getByText(/^Rejected · Reviewed/)).toBeVisible();
     const generatedCard = page.locator("ol.question-list > li").filter({ hasText: question });
     await generatedCard.getByRole("textbox").fill("The receiver reads the sequence numbers.");
+    page.once("dialog", dialog => dialog.accept()); // Fix list U5: submitting with blank answers asks first.
     await page.getByRole("button", { name: "Submit exam" }).click();
     await page.getByRole("link", { name: "See your results" }).click();
     const feedbackCard = page.locator("li[data-missed]").filter({ hasText: question });

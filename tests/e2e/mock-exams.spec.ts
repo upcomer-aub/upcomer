@@ -216,6 +216,7 @@ test("an answer that is too long is refused alone: the other answers are saved a
   // The count under each box follows the typing.
   await expect(page.getByTestId("answer-count").first()).toHaveText("18 / 5000 characters");
   await answer(page, 2).evaluate((box: HTMLTextAreaElement) => { box.removeAttribute("maxlength"); box.value = "x".repeat(5001); });
+  page.once("dialog", dialog => dialog.accept()); // Answer 3 is blank (fix list U5).
   await page.getByRole("button", { name: "Submit exam" }).click();
   await expect(alert(page)).toHaveText("Answer 2 was not saved because it is longer than 5000 characters. Your other answers were saved.");
   await expect(page).toHaveURL(/error=answer_too_long&q=2/);
@@ -226,6 +227,29 @@ test("an answer that is too long is refused alone: the other answers are saved a
   const saved = await db.mockExam.findUniqueOrThrow({ where: { id }, select: { status: true, questions: { orderBy: { position: "asc" }, select: { answer: true } } } });
   expect(saved.status).toBe("IN_PROGRESS");
   expect(saved.questions.map(question => question.answer)).toEqual(["SYN, SYN-ACK, ACK.", null, null]);
+});
+
+// Fix list U5: submitting with blank answers asks first; cancelling sends nothing.
+test("submitting with unanswered questions asks first, and cancelling keeps the exam open", async ({ page }) => {
+  await logIn(page, students.a.email);
+  await generate(page, { topics: ["TCP"], length: "3", difficulty: "Easier" });
+  await expect(page).toHaveURL(examUrl);
+  const id = page.url().split("/").pop()!.split("?")[0];
+  await answer(page, 1).fill("SYN, SYN-ACK, ACK.");
+
+  const asked: string[] = [];
+  page.once("dialog", dialog => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole("button", { name: "Submit exam" }).click();
+  await expect.poll(() => asked).toEqual(["You have 2 unanswered questions. Submit anyway?"]);
+  await expect(page.getByRole("button", { name: "Submit exam" })).toBeVisible();
+  await expect(answer(page, 1)).toHaveValue("SYN, SYN-ACK, ACK.");
+  expect((await db.mockExam.findUniqueOrThrow({ where: { id }, select: { status: true } })).status).toBe("IN_PROGRESS");
+
+  page.once("dialog", dialog => { asked.push(dialog.message()); void dialog.accept(); });
+  await page.getByRole("button", { name: "Submit exam" }).click();
+  await expect(status(page)).toHaveText("Your exam was submitted.");
+  expect(asked).toHaveLength(2);
+  expect((await db.mockExam.findUniqueOrThrow({ where: { id }, select: { status: true } })).status).toBe("SUBMITTED");
 });
 
 test("only its student can open an exam, and the other student's list is empty", async ({ page }) => {

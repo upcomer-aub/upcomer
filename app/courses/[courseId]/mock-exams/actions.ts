@@ -41,7 +41,7 @@ export async function startMockExamAction(formData: FormData) {
   redirect(result.ok ? route : `${route}?${new URLSearchParams({ error: result.error })}`);
 }
 
-export type AutosaveResult = { ok: true; remainingMs?: number; timedOut: boolean } | { ok: false; error: SittingError | "signed_out" };
+export type AutosaveResult = { ok: true; remainingMs?: number; timedOut: boolean } | { ok: false; error: SittingError | "signed_out"; tooLong?: number[] };
 
 // The countdown's saves (US-48): every few seconds, and the final one at zero (`intent=finish`). It answers instead of
 // redirecting, so the page and what is typed stay as they are, and it returns only the server's time left: never a
@@ -50,7 +50,7 @@ export async function autosaveMockExamAction(formData: FormData): Promise<Autosa
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "signed_out" };
   const result = await saveMockExam(user.id, field(formData, "mockExamId"), answersOf(formData), field(formData, "intent") === "finish" ? "finish" : "save");
-  return result.ok ? { ok: true, remainingMs: result.remainingMs, timedOut: result.timedOut === true } : { ok: false, error: result.error };
+  return result.ok ? { ok: true, remainingMs: result.remainingMs, timedOut: result.timedOut === true } : { ok: false, error: result.error, ...(result.tooLong && { tooLong: result.tooLong }) };
 }
 
 // "Save progress" and "Submit exam" are two buttons of one form; the clicked one's value arrives as `intent`.
@@ -64,5 +64,7 @@ export async function saveMockExamAction(formData: FormData) {
   // US-49: a submitted exam is marked at once. If marking fails the exam stays submitted and the exam page marks it on
   // its next load (markMockExam is safe to repeat).
   if (result.ok && submit) await markMockExam(user.id, mockExamId);
-  redirect(`${route}?${new URLSearchParams(result.ok ? { [submit ? "submitted" : "saved"]: "1" } : { error: result.error })}`);
+  // Only the positions of answers that were too long go back in the URL, never an answer (fix list U2).
+  const query = result.ok ? { [result.submitted ? "submitted" : "saved"]: "1" } : { error: result.error, ...(result.tooLong?.length && { q: result.tooLong.join(",") }) };
+  redirect(`${route}?${new URLSearchParams(query)}`);
 }

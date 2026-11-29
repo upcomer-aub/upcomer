@@ -7,7 +7,7 @@ import { checkAlternativeVersion, getMockExamVersions } from "@/lib/mock-exam-ve
 import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
 import { getMockExam } from "@/lib/mock-exams";
-import { DIFFICULTY_LABELS, mixMessage, SAME_QUESTIONS_NOTE, shorterMessage, sittingMessage } from "@/lib/mock-exam-rules";
+import { DIFFICULTY_LABELS, mixMessage, parsePositions, SAME_QUESTIONS_NOTE, shorterMessage, sittingMessage, tooLongMessage } from "@/lib/mock-exam-rules";
 import { TIME_UP_NOTICE, timeLimitLabel } from "@/lib/mock-exam-timing";
 import { markMockExam } from "@/lib/mock-marking";
 
@@ -19,10 +19,10 @@ export const dynamic = "force-dynamic";
 // already submitted it by the time this renders, and leaves out the questions of a timed exam that was not started.
 export default async function MockExamPage({ params, searchParams }: {
   params: Promise<{ courseId: string; mockExamId: string }>;
-  searchParams: Promise<{ saved?: string; submitted?: string; error?: string; same?: string; version?: string; version_error?: string; available?: string; length?: string }>;
+  searchParams: Promise<{ saved?: string; submitted?: string; error?: string; same?: string; version?: string; version_error?: string; available?: string; length?: string; q?: string }>;
 }) {
   const { courseId, mockExamId } = await params;
-  const { saved, submitted, error, same, version, version_error: versionError, available, length } = await searchParams;
+  const { saved, submitted, error, same, version, version_error: versionError, available, length, q } = await searchParams;
   const user = await requireUser(`/courses/${encodeURIComponent(courseId)}/mock-exams/${encodeURIComponent(mockExamId)}`);
   // US-46: the exam's versions are read with it (only the student's own), and whether another one can be made (fix list L4).
   const [course, found, family, versionCheck] = await Promise.all([
@@ -40,6 +40,8 @@ export default async function MockExamPage({ params, searchParams }: {
 
   const shorter = shorterMessage(exam.requestedLength, exam.length, exam.includeGenerated);
   const mix = mixMessage(exam.mixBasis, exam.weakTopics);
+  // Fix list U2: which answers were too long, when the others were saved.
+  const tooLong = error === "answer_too_long" ? parsePositions(q) : [];
   return <><Link className="back" href={`/courses/${courseId}/mock-exams`}>← Back to Mock Exams</Link><span className="eyebrow">{course.code}</span><h1>Mock Exam</h1>
     <p className="muted">{exam.length} questions · {DIFFICULTY_LABELS[exam.difficulty]} · {exam.topics.length ? exam.topics.join(", ") : "All topics"}{exam.includeGenerated ? " · with generated questions" : ""}{exam.timeLimitMinutes !== null ? ` · Timed, ${timeLimitLabel(exam.timeLimitMinutes)}` : ""}</p>
     {mix && <p className="muted" data-testid="mock-mix">{mix}</p>}
@@ -48,7 +50,7 @@ export default async function MockExamPage({ params, searchParams }: {
     {same && !shorter && !error && !saved && !submitted && !exam.timedOut && <p className="notice" role="status">{SAME_QUESTIONS_NOTE}</p>}
     {saved && !error && !exam.timedOut && <p className="notice" role="status">Your answers were saved.</p>}
     {submitted && !error && !exam.timedOut && <p className="notice" role="status">Your exam was submitted.</p>}
-    {error && !(exam.timedOut && error === "time_up") && <p className="notice error" role="alert">{sittingMessage(error)}</p>}
+    {error && !(exam.timedOut && error === "time_up") && <p className="notice error" role="alert">{tooLong.length ? tooLongMessage(tooLong) : sittingMessage(error)}</p>}
     {version === "new" && family.versions.length > 1 && !error && <p className="notice" role="status">This is version {family.current} of this mock exam: the same topics, length and difficulty, with questions not used in its earlier versions.</p>}
     {versionError && <p className="notice error" role="alert">{versionMessage(versionError, count(available), count(length))}</p>}
     {/* US-49: whether the answers were marked. */}

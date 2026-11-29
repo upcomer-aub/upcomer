@@ -169,10 +169,19 @@ describe("US-45: the sitting flow", () => {
     expect((await examOf(another)).questions[0].answer).toBeNull();
   });
 
-  it("refuses an answer that is too long", async () => {
-    const id = await mustGenerate();
-    const [question] = (await examOf(id)).questions;
-    expect(await saveMockExam(ids.student, id, { [question.id]: "x".repeat(5001) }, false)).toEqual({ ok: false, error: "answer_too_long" });
+  // Fix list U2: one answer that is too long must not lose the others, and a null character must not fail the save.
+  it("saves the other answers when one is too long, strips null characters, and does not lock on submit", async () => {
+    const id = await mustGenerate({ length: "3" });
+    const [first, second, third] = (await examOf(id)).questions;
+    const answers = { [first.id]: "valid answer", [second.id]: "x".repeat(5001), [third.id]: "with\u0000null" };
+    expect(await saveMockExam(ids.student, id, answers, false)).toEqual({ ok: false, error: "answer_too_long", tooLong: [second.position] });
+    expect((await examOf(id)).questions.map(question => question.answer)).toEqual(["valid answer", null, "withnull"]);
+
+    expect(await saveMockExam(ids.student, id, answers, true)).toEqual({ ok: false, error: "answer_too_long", tooLong: [second.position] });
+    expect((await examOf(id)).status).toBe("IN_PROGRESS");
+    // Shortened, the submit goes through.
+    expect(await saveMockExam(ids.student, id, { ...answers, [second.id]: "short" }, true)).toEqual({ ok: true, submitted: true });
+    expect((await examOf(id)).questions.map(question => question.answer)).toEqual(["valid answer", "short", "withnull"]);
   });
 
   it("counts a line break once, so an answer the browser allowed is saved", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { selectMockQuestions } from "@/lib/mock-exam-mix";
-import { complexityOf, mockExamMessage, parseMockExamConfig, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
+import { cleanAnswer, complexityOf, mockExamMessage, parseMockExamConfig, parsePositions, tooLongMessage, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
 
 const question = (index: number, over: Partial<PoolQuestion> = {}): PoolQuestion => ({
   id: `g${index}`, position: index, text: "x".repeat(index * 10), paperCount: 1, totalPapers: 8,
@@ -142,5 +142,24 @@ describe("mockExamMessage", () => {
 
   it("never echoes an unknown value", () => {
     expect(mockExamMessage("<script>")).toBe(mockExamMessage("unexpected"));
+  });
+});
+
+// Fix list U2.
+describe("answers that are too long", () => {
+  it("strips null characters and tidies line breaks", () => {
+    expect(cleanAnswer(" a\u0000b\r\nc\u0000 ")).toBe("ab\nc");
+  });
+
+  it("names the answers that were not saved", () => {
+    expect(tooLongMessage([3])).toBe("Answer 3 was not saved because it is longer than 5000 characters. Your other answers were saved.");
+    expect(tooLongMessage([2, 5])).toBe("Answers 2 and 5 were not saved because they are longer than 5000 characters. Your other answers were saved.");
+  });
+
+  it("reads only small positive numbers from the URL", () => {
+    expect(parsePositions("5,2,2")).toEqual([2, 5]);
+    expect(parsePositions("0,abc,<b>,123,7")).toEqual([7]);
+    expect(parsePositions(undefined)).toEqual([]);
+    expect(parsePositions("1,".repeat(150))).toEqual([]);
   });
 });

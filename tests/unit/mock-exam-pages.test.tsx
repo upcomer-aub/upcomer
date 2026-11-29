@@ -160,8 +160,12 @@ describe("the mock exam sitting page (US-45)", () => {
     expect(html).toContain("2 questions · Harder · TCP, DNS · with generated questions");
     expect(html.indexOf("Question 1 · TCP")).toBeLessThan(html.indexOf("Question 2 · DNS"));
     expect(html).toContain("Explain the handshake.\na) SYN\nb) ACK");
-    expect(html).toContain('<textarea name="answer_mq-1" rows="6" maxLength="5000">My answer</textarea>');
-    expect(html).toContain('<textarea name="answer_mq-2" rows="6" maxLength="5000"></textarea>');
+    expect(html).toContain('<textarea name="answer_mq-1" rows="6" maxLength="5000" aria-describedby="answer-mq-1-count">My answer</textarea>');
+    expect(html).toContain('<textarea name="answer_mq-2" rows="6" maxLength="5000" aria-describedby="answer-mq-2-count"></textarea>');
+    // Fix list U2: each box says how long its answer is, linked to the box; it is not a live region.
+    expect(html).toContain('</textarea></label><p class="muted" id="answer-mq-1-count" data-testid="answer-count">9 / 5000 characters</p>');
+    expect(html).toContain('id="answer-mq-2-count" data-testid="answer-count">0 / 5000 characters');
+    expect(html).not.toMatch(/answer-count[^>]*aria-live/);
     expect(html).toContain("Your answer to question 2");
     expect(html).toContain('<input type="hidden" name="mockExamId" value="mock-1"/>');
     expect(html).toMatch(/1 of 2 answers saved\./);
@@ -217,10 +221,23 @@ describe("the mock exam sitting page (US-45)", () => {
   });
   it("shows a refusal as an alert, alone, and never echoes a value from the URL", async () => {
     expect(notices(await examPage({ error: "already_submitted", saved: "1" }))).toEqual([["alert", "This exam was already submitted, so its answers can&#x27;t change."]]);
-    expect(notices(await examPage({ error: "answer_too_long" }))).toEqual([["alert", "Keep each answer to 5000 characters or fewer."]]);
+    expect(notices(await examPage({ error: "answer_too_long" }))).toEqual([["alert", "An answer was not saved because it is longer than 5000 characters. Your other answers were saved."]]);
     const html = await examPage({ error: "<script>alert(1)</script>" });
     expect(notices(html)).toEqual([["alert", "Your answers could not be saved. Please try again."]]);
     expect(html).not.toContain("alert(1)");
+  });
+  it("names the answers that were too long, and reads only small numbers from the URL (fix list U2)", async () => {
+    expect(notices(await examPage({ error: "answer_too_long", q: "3" }))).toEqual([["alert", "Answer 3 was not saved because it is longer than 5000 characters. Your other answers were saved."]]);
+    expect(notices(await examPage({ error: "answer_too_long", q: "5,2" }))).toEqual([["alert", "Answers 2 and 5 were not saved because they are longer than 5000 characters. Your other answers were saved."]]);
+    const html = await examPage({ error: "answer_too_long", q: "<b>x</b>" });
+    expect(notices(html)).toEqual([["alert", "An answer was not saved because it is longer than 5000 characters. Your other answers were saved."]]);
+    expect(html).not.toContain("<b>x</b>");
+    // A position on another error is ignored.
+    expect(notices(await examPage({ error: "already_submitted", q: "3" }))).toEqual([["alert", "This exam was already submitted, so its answers can&#x27;t change."]]);
+  });
+  it("shows no character count on a submitted exam's read-only answers", async () => {
+    mocks.getMockExam.mockResolvedValue(exam({ status: "SUBMITTED", submittedAt: new Date() }));
+    expect(await examPage()).not.toContain("answer-count");
   });
   describe("a timed exam (US-48)", () => {
     const running = { timeLimitMinutes: 30, startedAt: new Date("2026-11-16T10:00:00Z"), deadlineAt: new Date("2026-11-16T10:30:00Z"), remainingMs: 754_000 };
@@ -393,6 +410,14 @@ describe("the mock exam actions (US-45)", () => {
     // Any other intent is a save.
     await expect(saveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", intent: "SUBMIT" }))).rejects.toThrow("NEXT_REDIRECT");
     expect(mocks.saveMockExam).toHaveBeenLastCalledWith("student-1", "mock-1", {}, false);
+  });
+  it("comes back with the positions of the answers that were too long, never an answer (fix list U2)", async () => {
+    mocks.saveMockExam.mockResolvedValue({ ok: false, error: "answer_too_long", tooLong: [2, 4] });
+    await expect(saveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", "answer_mq-1": "secret text", intent: "submit" })))
+      .rejects.toThrow("NEXT_REDIRECT /courses/course-a/mock-exams/mock-1?error=answer_too_long&q=2%2C4");
+    expect(mocks.redirect.mock.calls.at(-1)?.[0]).not.toContain("secret");
+    mocks.saveMockExam.mockResolvedValue({ ok: false, error: "answer_too_long", tooLong: [3] });
+    expect(await autosaveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", intent: "save" }))).toEqual({ ok: false, error: "answer_too_long", tooLong: [3] });
   });
   it("comes back with the refusal's code", async () => {
     mocks.saveMockExam.mockResolvedValue({ ok: false, error: "already_submitted" });

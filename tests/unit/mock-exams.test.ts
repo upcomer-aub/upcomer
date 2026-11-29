@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => {
   const tx = {
     mockExam: { updateMany: vi.fn(), findFirst: vi.fn() },
-    mockExamQuestion: { count: vi.fn() },
+    mockExamQuestion: { count: vi.fn(), findMany: vi.fn() },
     $executeRaw: vi.fn(),
     $queryRaw: vi.fn(),
   };
@@ -250,9 +250,41 @@ describe("saveMockExam (the sitting flow)", () => {
     expect(db.tx.mockExam.findFirst.mock.calls[0][0].where).toEqual({ id: "mock-1", userId: "user-2" });
   });
 
-  it("refuses an answer that is too long without starting a transaction", async () => {
-    expect(await saveMockExam("user-1", "mock-1", { q1: "x".repeat(5001) }, false)).toEqual({ ok: false, error: "answer_too_long" });
-    expect(db.$transaction).not.toHaveBeenCalled();
+  // Fix list U2: one answer over the limit must not lose the others.
+  describe("an answer that is too long (fix list U2)", () => {
+    const answers = { q1: "kept", q2: "x".repeat(5001), q3: "also kept" };
+    beforeEach(() => { db.tx.mockExamQuestion.findMany.mockResolvedValue([{ position: 2 }]); });
+
+    it("saves the other answers and names only the too-long one by its position", async () => {
+      expect(await saveMockExam("user-1", "mock-1", answers, false)).toEqual({ ok: false, error: "answer_too_long", tooLong: [2] });
+      expect(written().values[1]).toEqual(["q1", "q3"]);
+      expect(written().values[2]).toEqual(["kept", "also kept"]);
+      // The positions are read for this exam's questions only.
+      expect(db.tx.mockExamQuestion.findMany.mock.calls[0][0].where).toEqual({ mockExamId: "mock-1", id: { in: ["q2"] } });
+    });
+
+    it("does not lock the exam on submit, so the answer can be shortened", async () => {
+      expect(await saveMockExam("user-1", "mock-1", answers, true)).toMatchObject({ ok: false, error: "answer_too_long" });
+      expect(db.tx.mockExam.updateMany.mock.calls[0][0].data).not.toHaveProperty("status");
+      expect(written().values[1]).toEqual(["q1", "q3"]);
+    });
+
+    it("logs only a count, never the answer", async () => {
+      await saveMockExam("user-1", "mock-1", answers, false);
+      const calls = vi.mocked(logError).mock.calls.filter(([name]) => name === "mock_exam_save_refused");
+      expect(calls).toEqual([["mock_exam_save_refused", expect.objectContaining({ reason: "answer_too_long", refusedCount: "1" })]]);
+      expect(JSON.stringify(calls)).not.toContain("kept");
+    });
+
+    it("ignores a too-long answer to another exam's question", async () => {
+      db.tx.mockExamQuestion.findMany.mockResolvedValue([]);
+      expect(await saveMockExam("user-1", "mock-1", { q1: "kept", other: "x".repeat(5001) }, true)).toEqual({ ok: true, submitted: true });
+    });
+
+    it("strips null characters, so they can never fail the save", async () => {
+      expect(await saveMockExam("user-1", "mock-1", { q1: "a\u0000b" }, false)).toEqual({ ok: true, submitted: false });
+      expect(written().values[2]).toEqual(["ab"]);
+    });
   });
 });
 
@@ -407,6 +439,14 @@ describe("timed mock exams (US-48)", () => {
       expect(logged("mock_exam_expired")).toEqual([{ userId: "user-1", mockExamId: "mock-1", trigger: "final_save", answeredCount: "3" }]);
       expect(logged("mock_exam_submitted")).toEqual([]);
       expect(JSON.stringify(vi.mocked(logError).mock.calls)).not.toMatch(/secret/i);
+    });
+
+    it("still ends the exam when an answer is too long, keeping the others (fix list U2)", async () => {
+      clock(-1_000);
+      db.tx.mockExamQuestion.findMany.mockResolvedValue([{ position: 2 }]);
+      expect(await saveMockExam("user-1", "mock-1", { q1: "kept", q2: "x".repeat(5001) }, "finish")).toEqual({ ok: true, submitted: true, timedOut: true, remainingMs: 0 });
+      expect(db.tx.mockExam.updateMany.mock.calls[0][0].data).toEqual({ status: "SUBMITTED", submittedAt: deadline, timedOut: true });
+      expect(written().values[1]).toEqual(["q1"]);
     });
 
     it("works inside the grace too", async () => {

@@ -22,3 +22,5 @@
 .marking { border-top: 1px solid var(--border); margin-top: .75rem; padding-top: .75rem; }
 .marking p { margin: .25rem 0; }
 .feedback { white-space: pre-wrap; }
+/* The answer box's character count near the limit (fix list U2). */
+.countWarning { color: var(--warn-text); font-weight: 600; }

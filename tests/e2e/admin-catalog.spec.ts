@@ -53,7 +53,14 @@ async function edit(page: Page, section: string, linkName: string, fields: Recor
 test("an admin adds and edits catalog entries and the catalog shows them at once", async ({ page }) => {
   test.slow();
   await logInAsAdmin(page);
+  // Fix list I3: the header opens the admin home, which links to every area; Processing leads back to it.
   await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole("link", { name: "Open processing" }).click();
+  await expect(page).toHaveURL(/\/admin\/processing$/);
+  await page.getByRole("link", { name: "← Admin" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole("link", { name: "Manage catalog" }).click();
   await expect(page).toHaveURL(/\/admin\/catalog$/);
 
   await page.getByRole("link", { name: "Manage faculties" }).click();
@@ -142,7 +149,7 @@ test("a student cannot reach catalog management", async ({ page }) => {
   await expect(page).toHaveURL(/\/my-courses$/);
 
   await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
-  for (const path of ["/admin/catalog", "/admin/catalog/courses", "/admin/catalog/courses/course-eece350"]) {
+  for (const path of ["/admin", "/admin/catalog", "/admin/catalog/courses", "/admin/catalog/courses/course-eece350"]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
@@ -152,4 +159,6 @@ test("a student cannot reach catalog management", async ({ page }) => {
 test("a visitor is sent to log in", async ({ page }) => {
   await open(page, "/admin/catalog/terms");
   await expect(page).toHaveURL("/login?next=%2Fadmin%2Fcatalog%2Fterms");
+  await open(page, "/admin");
+  await expect(page).toHaveURL("/login?next=%2Fadmin");
 });

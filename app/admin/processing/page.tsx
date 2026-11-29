@@ -10,7 +10,7 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
   const { retried, error } = await searchParams;
   // Prisma may load the relation after the files: a concurrently deleted file/run can disappear between reads.
   const files = (await getExamProcessingRuns()).filter(file => file.processingRuns.length > 0);
-  return <><Link className="back" href="/admin/uploads">← Back to uploads</Link><span className="eyebrow">Admin</span><h1>Exam processing</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Exam processing</h1>
     <p className="muted">Each uploaded or approved PDF is checked for questions. Failed attempts can be retried after the file is fixed.</p>
     {retried && <p className="notice" role="status">Processing was retried. See its latest result below.</p>}
     {error && <p className="notice error" role="alert">This exam cannot be retried right now.</p>}

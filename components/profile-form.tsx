@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { PROFILE_MAJOR_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, profileMessage, type ProfileValues } from "@/lib/profile-rules";
 import type { ProfileFormState } from "@/lib/profile-actions";
 
 type Action = (previous: ProfileFormState, formData: FormData) => Promise<ProfileFormState>;
 
 // A plain POST to a server action, so it works without JavaScript. The server checks every rule again.
+// With JavaScript the form is sent from onSubmit (fix list U7): React then does not reset the form after the action, which
+// could otherwise land after the student had started typing again and empty what they typed.
 export function ProfileForm({ action, email, faculties, saved }: {
   action: Action; email: string; faculties: { id: string; name: string }[]; saved: ProfileValues;
 }) {
@@ -17,7 +19,13 @@ export function ProfileForm({ action, email, faculties, saved }: {
   const majorError = state.error === "major_too_long";
   const facultyError = state.error === "faculty_not_found";
 
-  return <form className="card form" action={formAction}>
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => formAction(data));
+  };
+
+  return <form className="card form" action={formAction} onSubmit={submit}>
     {state.status === "error" && state.error && <p className="notice error" role="alert" id="profile-error">{profileMessage(state.error)}</p>}
     {state.status === "saved" && <p className="form-success" role="status">Profile saved.</p>}
     <div className="field"><span>Email</span><p className="muted field-value">{email}</p></div>

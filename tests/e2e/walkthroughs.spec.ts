@@ -28,6 +28,9 @@ const stamp = String(Date.now()).slice(-8);
 const courseId = `qa-walk-${stamp}`;
 const password = "password123";
 const student = { id: `qa-wk-s-${stamp}`, email: `qa-wk-s-${stamp}@mail.aub.edu`, name: "Walkthrough Student" };
+// Fix list L3: a mock exam of the student's own, and one of another student, for the walkthrough page's back link.
+const other = { id: `qa-wk-o-${stamp}`, email: `qa-wk-o-${stamp}@mail.aub.edu`, name: "Other Walkthrough Student" };
+const mocks = { own: `qa-wk-m-${stamp}`, others: `qa-wk-mo-${stamp}` };
 const STORED = `Explain how the TCP three way handshake establishes a connection ${stamp}.`;
 const FRESH = `Describe how TCP flow control uses the receive window ${stamp}.`;
 const PENDING = `Explain slow start in TCP congestion control ${stamp}.`;
@@ -43,20 +46,22 @@ const db = new PrismaClient();
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   configureLogger({ persist: false });
-  await db.user.create({ data: { ...student, passwordHash: await bcrypt.hash(password, 10) } });
+  const passwordHash = await bcrypt.hash(password, 10);
+  await db.user.createMany({ data: [student, other].map(user => ({ ...user, passwordHash })) });
   await db.course.create({ data: { id: courseId, code: `QW${stamp}`, name: `Walkthrough Course ${stamp}`, facultyId: "faculty-eng" } });
   const paper = { year: 2025, topic: "TCP", examType: "FINAL" as const, category: "EXAM" as const, originalFileName: "eece350-final-2025.pdf", storageKey: "eece350-final-2025.pdf", mimeType: "application/pdf" };
   await db.courseFile.create({ data: { ...paper, id: `${courseId}-paper`, courseId, title: `TCP final ${stamp}`, questions: { create: [{ id: ids.stored, number: 1, text: STORED }, { id: ids.fresh, number: 2, text: FRESH }] } } });
   await db.courseFile.create({ data: { ...paper, id: `${courseId}-pending`, courseId, title: `Pending ${stamp}`, status: "PENDING", questions: { create: [{ id: ids.pending, number: 1, text: PENDING }] } } });
   expect(await rebuildQuestionBank(courseId)).toMatchObject({ ok: true, groupCount: 2 });
   await db.questionWalkthrough.create({ data: { questionId: ids.stored, textHash: questionTextHash(STORED), promptVersion: WALKTHROUGH_PROMPT_VERSION, model: "e2e-stored", steps } });
+  await db.mockExam.createMany({ data: [[mocks.own, student.id], [mocks.others, other.id]].map(([id, userId]) => ({ id, userId, courseId, topicKeys: [], topics: [], length: 1, difficulty: "MIXED" as const })) });
 });
 test.afterAll(async () => {
   try {
     await db.$transaction([
       db.course.deleteMany({ where: { id: courseId } }),
-      db.session.deleteMany({ where: { userId: student.id } }),
-      db.user.deleteMany({ where: { id: student.id } }),
+      db.session.deleteMany({ where: { userId: { in: [student.id, other.id] } } }),
+      db.user.deleteMany({ where: { id: { in: [student.id, other.id] } } }),
       db.logEntry.deleteMany({ where: { event: { startsWith: "walkthrough_" }, context: { path: ["courseId"], equals: courseId } } }),
     ]);
   } finally {
@@ -112,36 +117,53 @@ test("unknown, unpublished and other-course questions are not found", async ({ p
   }
 });
 
-test("each Upcomer Exam question links to its walkthrough", async ({ page }) => {
+// With a key every question can get a walkthrough; without one (fix list L3) only the question with a stored walkthrough
+// is linked, since the other's page could only say that none can be made.
+test("each Upcomer Exam question links to its walkthrough (without AI: only the stored one)", async ({ page }) => {
   await logIn(page);
   await page.goto(`/courses/${courseId}/exam`);
   const links = main(page).getByRole("link", { name: /^Step-by-step walkthrough of question \d+$/ });
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(aiKeySet ? 2 : 1);
+  if (!aiKeySet) await expect(links.first()).toHaveAttribute("href", walkthroughUrl(ids.stored));
   await links.first().click();
   await expect(page).toHaveURL(/\/questions\/[^/]+\/walkthrough$/);
   await expect(page.getByRole("heading", { level: 1, name: "Step-by-step walkthrough" })).toBeVisible();
 });
 
-test("without a DeepSeek key, Generate shows the not-available notice and a Try again button, and stores nothing", async ({ page }) => {
-  test.skip(aiKeySet, "A DeepSeek key is set for this run; Generate would make a real call. Run with DEEPSEEK_API_KEY=\"\".");
+// Fix list L3: without a key nothing can be generated, so the page says so up front instead of offering a Generate button
+// that could only fail. (The action's own not_configured refusal and its log entry are covered in tests/unit/walkthroughs.test.ts.)
+test("without a DeepSeek key, the page says up front that no walkthrough can be made, offers no Generate button, and stores nothing", async ({ page }) => {
+  test.skip(aiKeySet, "A DeepSeek key is set for this run; the Generate form is shown. Run with DEEPSEEK_API_KEY=\"\".");
   await logIn(page);
-  await page.goto(walkthroughUrl(ids.fresh));
-  await expect(main(page)).toContainText("No walkthrough has been made for this question yet.");
-  await expect(main(page)).toContainText("Preparing a walkthrough can take up to a minute.");
-  await main(page).getByRole("button", { name: "Generate walkthrough" }).click();
-  await expect(page).toHaveURL(new RegExp(`${walkthroughUrl(ids.fresh)}\\?error=not_configured$`));
-  await expect(main(page).getByRole("alert")).toHaveText("Walkthroughs are not available right now. Please try again later.");
-  const retry = main(page).getByRole("button", { name: "Try again" });
-  await expect(retry).toBeEnabled();
-  await retry.click();
-  await expect(page).toHaveURL(new RegExp(`${walkthroughUrl(ids.fresh)}\\?error=not_configured$`));
-  await expect(main(page).getByRole("alert")).toHaveText("Walkthroughs are not available right now. Please try again later.");
+  const unavailable = "No walkthrough has been made for this question yet, and AI walkthroughs are currently unavailable, so one can't be made right now.";
+  // Also from an old address with a refusal in it: only the notice, no error and no Try again.
+  for (const url of [walkthroughUrl(ids.fresh), `${walkthroughUrl(ids.fresh)}?error=not_configured`]) {
+    await page.goto(url);
+    await expect(main(page).getByRole("note").filter({ hasText: unavailable })).toBeVisible();
+    await expect(main(page).getByRole("button")).toHaveCount(0);
+    await expect(main(page).getByRole("alert")).toHaveCount(0);
+    await expect(main(page)).not.toContainText("Preparing a walkthrough can take up to a minute.");
+  }
+  // A stored walkthrough is still shown, without the notice.
+  await page.goto(walkthroughUrl(ids.stored));
+  await expect(main(page).locator("ol > li")).toHaveCount(3);
+  await expect(main(page)).not.toContainText("currently unavailable");
   expect(await db.questionWalkthrough.count({ where: { questionId: ids.fresh } })).toBe(0);
-  // The refusal is in the events table with IDs and the reason only, never the question text.
-  await expect.poll(() => db.logEntry.count({ where: { event: "walkthrough_refused", context: { path: ["questionId"], equals: ids.fresh } } })).toBeGreaterThan(0);
-  const logged = await db.logEntry.findMany({ where: { event: { startsWith: "walkthrough_" }, context: { path: ["courseId"], equals: courseId } }, select: { context: true } });
-  expect(logged.some(entry => (entry.context as { reason?: string }).reason === "not_configured")).toBe(true);
-  expect(JSON.stringify(logged)).not.toContain("flow control");
+});
+
+test("opened from the student's own mock exam, the back link leads to that exam; otherwise to the Upcomer Exam", async ({ page }) => {
+  await logIn(page);
+  const back = () => page.locator("a.back");
+  await page.goto(`${walkthroughUrl(ids.stored)}?mock=${mocks.own}`);
+  await expect(back()).toHaveText("← Back to your mock exam");
+  await expect(back()).toHaveAttribute("href", `/courses/${courseId}/mock-exams/${mocks.own}`);
+  for (const mock of [mocks.others, `missing-${stamp}`]) {
+    await page.goto(`${walkthroughUrl(ids.stored)}?mock=${mock}`);
+    await expect(back()).toHaveText("← Back to the Upcomer Exam");
+    await expect(back()).toHaveAttribute("href", `/courses/${courseId}/exam`);
+  }
+  await page.goto(walkthroughUrl(ids.stored));
+  await expect(back()).toHaveText("← Back to the Upcomer Exam");
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

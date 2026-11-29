@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { errorCode, logError } from "@/lib/logger";
 import { avoidSetOf, numberVersions, type VersionError } from "@/lib/mock-exam-version-rules";
-import { createMockExam } from "@/lib/mock-exams";
+import { alternativeVersionFits, createMockExam } from "@/lib/mock-exams";
 
 // US-46 (Lea Tass): an alternative version of a mock exam. The new exam has the original's settings (topics, length,
 // difficulty, generated questions) and none of the questions of the original or any earlier version. It is built by
@@ -67,6 +67,31 @@ export async function createAlternativeMockExam(userId: string, mockExamId: stri
   } catch (error) {
     logError("mock_exam_version_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
     return { ok: false, error: "unexpected" };
+  }
+}
+
+// Fix list L4: whether "Make an alternative version" can work for one of the student's own exams, checked when the page is
+// shown, so the button can be disabled with the reason instead of failing after the click. Read-only: the exam's own
+// settings and its family's questions go to alternativeVersionFits (US-45's rules), exactly as createAlternativeMockExam
+// passes them to createMockExam. null when it can't tell (not the student's exam, settings that don't parse, a failed
+// read, which is logged): the page then keeps the button, and the action still decides.
+export type VersionCheck = { ok: true } | { ok: false; error: VersionError; available?: number; length: number };
+export async function checkAlternativeVersion(userId: string, mockExamId: string): Promise<VersionCheck | null> {
+  try {
+    const exam = mockExamId ? await db.mockExam.findFirst({
+      where: { id: mockExamId, userId },
+      select: { id: true, courseId: true, originalId: true, topicKeys: true, length: true, difficulty: true, includeGenerated: true, timeLimitMinutes: true },
+    }) : null;
+    if (!exam) return null;
+    const used = await db.mockExamQuestion.findMany({ where: { mockExam: familyWhere(userId, exam.originalId ?? exam.id) }, select: { groupId: true, generatedQuestionId: true, text: true } });
+    const fit = await alternativeVersionFits(userId, {
+      courseId: exam.courseId, length: String(exam.length), difficulty: exam.difficulty, topics: exam.topicKeys, includeGenerated: exam.includeGenerated, timeLimit: exam.timeLimitMinutes == null ? "" : String(exam.timeLimitMinutes),
+    }, avoidSetOf(used));
+    if (!fit) return null;
+    return fit.ok ? { ok: true } : { ok: false, error: fit.error, available: fit.available, length: exam.length };
+  } catch (error) {
+    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "check", errorType: errorType(error), errorCode: errorCode(error) });
+    return null;
   }
 }
 

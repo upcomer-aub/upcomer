@@ -111,6 +111,27 @@ const paperLabel = (paper: { title: string; year: number | null }) => (paper.yea
 
 export type VersionOf = { originalId: string; avoid: AvoidSet };
 
+// Fix list L4 (US-46, added by Lea Tass): whether createMockExam could make an alternative version with these settings,
+// avoiding these questions, without making it. Read-only: the same pool, generated candidates, exclusions and selection rule
+// (selectMockQuestions with requireFullLength, then the full-length check) as createMockExam with a version. It leaves out
+// what changes only which questions are picked, never how many: the learning profile and the generated questions' source
+// paper counts. It also leaves out the rate limit (a check is not an exam) and the course lookup (the page already found
+// the course). null when the settings don't parse (the action then refuses as "unexpected"). Throws on a failed read.
+export type AlternativeFit = { ok: true } | { ok: false; error: "no_questions" | "topic_invalid" | "not_enough_questions"; available?: number };
+export async function alternativeVersionFits(userId: string, input: CreateMockExamInput, avoid: AvoidSet): Promise<AlternativeFit | null> {
+  const parsed = parseMockExamConfig(input);
+  if (!parsed.ok) return null;
+  const { config } = parsed;
+  // The pool and the generated candidates are independent reads, so they run together (one round trip less).
+  const [pool, items] = await Promise.all([buildPool(input.courseId), config.includeGenerated ? generatedCandidates(userId, input.courseId) : Promise.resolve([])]);
+  if (!pool.length) return { ok: false, error: "no_questions" };
+  const generated = items.map(withoutSource);
+  const selected = selectMockQuestions(pool, config, { generated, requireFullLength: true, exclude: excludedIds(pool, generated, avoid) });
+  if (!selected.ok) return { ok: false, error: selected.error, available: selected.available };
+  if (selected.length !== config.length) return { ok: false, error: "not_enough_questions", available: selected.length };
+  return { ok: true };
+}
+
 // Generates a mock exam for the given student, with only questions of the chosen topics and the chosen difficulty. It has
 // the length asked for, or the largest length those allow (US-45): the exam keeps both, and its page says it is shorter.
 // It is refused only when nothing matches.

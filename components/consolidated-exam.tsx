@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ExamPaper, ExamQuestion, ExamSection } from "@/lib/consolidated-exam";
 import { examTypeLabel } from "@/lib/file-metadata-rules";
 import { TIER_DESCRIPTIONS, TIER_LABELS } from "@/lib/likelihood-tiers";
+import { reportMessage } from "@/lib/question-report-rules";
 import { MarkDoneForm } from "./mark-done";
 import { ReportQuestionForm } from "./report-question";
 import styles from "./consolidated-exam.module.css";
@@ -18,13 +19,25 @@ function paperDetails(paper: ExamPaper) {
   ].filter(Boolean).join(" · ");
 }
 
+// The outcome of a question report (US-23): in the reported question's card, or at the top of the page when the address
+// does not name a question on it. The error text comes from a fixed list; the query value itself is never shown.
+export function ReportNotice({ reported, error }: { reported?: string; error?: string }) {
+  if (error) return <p className="notice error" role="alert">{reportMessage(error)}</p>;
+  if (reported) return <p className="notice" role="status">Thanks, your report was sent. An admin will check the question.</p>;
+  return null;
+}
+
+// The report outcome to show in one question's card (fix list L2): the question the student reported ("at").
+export type CardReportNotice = { position: number; reported?: string; error?: string };
 // Set when the viewer can report a question (US-23): logged in, on the course's exam.
-type ReportTarget = { courseId: string } | null | undefined;
+type ReportTarget = { courseId: string; notice?: CardReportNotice } | null | undefined;
 // Set when the viewer is a logged-in student (US-21): the course, the questions they marked done, and whether the page
 // shows their personal order (US-28).
 type ProgressTarget = { courseId: string; done: ReadonlySet<string>; personal?: boolean } | null | undefined;
 // Set when the page links each question to its step-by-step walkthrough (US-51); the walkthrough page asks visitors to log in.
-type WalkthroughTarget = { courseId: string } | null | undefined;
+// `only`: without AI, the source questions that have a stored walkthrough, the only ones linked (fix list L3); null or
+// missing links every question.
+type WalkthroughTarget = { courseId: string; only?: ReadonlySet<string> | null } | null | undefined;
 
 function Question({ question, report, progress, walkthrough }: { question: ExamQuestion; report: ReportTarget; progress?: ProgressTarget; walkthrough?: WalkthroughTarget }) {
   return <li className="card" id={`question-${question.position}`} data-tier={question.tier}>
@@ -40,11 +53,12 @@ function Question({ question, report, progress, walkthrough }: { question: ExamQ
       </li>)}</ul>
     </details>
     {/* US-51: an AI-generated walkthrough of the question this card shows (logging in is asked for on the way). */}
-    {walkthrough && question.sourceQuestionId && <p className={styles.walkthrough}>
+    {walkthrough && question.sourceQuestionId && (!walkthrough.only || walkthrough.only.has(question.sourceQuestionId)) && <p className={styles.walkthrough}>
       <Link href={`/courses/${encodeURIComponent(walkthrough.courseId)}/questions/${encodeURIComponent(question.sourceQuestionId)}/walkthrough`} aria-label={`Step-by-step walkthrough of question ${question.position}`}>Step-by-step walkthrough</Link>{" "}
       <span className="muted">(AI-generated)</span>
     </p>}
     {progress && <MarkDoneForm courseId={progress.courseId} groupId={question.id} position={question.position} done={progress.done.has(question.id)} personal={progress.personal} />}
+    {report?.notice?.position === question.position && <ReportNotice reported={report.notice.reported} error={report.notice.error} />}
     {report && <ReportQuestionForm courseId={report.courseId} groupId={question.id} position={question.position} />}
   </li>;
 }

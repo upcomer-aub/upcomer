@@ -9,6 +9,7 @@ import { getLearningProfile, questionTopic } from "@/lib/learning-profile";
 import { explainPriority, personalizeQuestions } from "@/lib/personal-order";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { practiceMessage } from "@/lib/learning-evidence-rules";
+import { getCourseTopics } from "@/lib/topic-confidence";
 import { recordPracticeAction } from "./actions";
 import styles from "@/components/practice.module.css";
 
@@ -20,9 +21,12 @@ export default async function PracticePage({ params, searchParams }: {
   const { courseId } = await params;
   const route = `/courses/${encodeURIComponent(courseId)}/practice`;
   const user = await requireUser(route);
-  const [course, exam, profile, sources, notice] = await Promise.all([
+  // `tagged`: whether the course has topics to rate. Without a tagged paper, "Rate your topics" would lead to a page with
+  // nothing to rate (fix list L1). A failed read (logged by getCourseTopics) keeps the link as before.
+  const [course, exam, profile, sources, notice, tagged] = await Promise.all([
     getCourseById(courseId), getConsolidatedExam(courseId), getLearningProfile(user.id, courseId),
     db.question.findMany({ where: { groupId: { not: null }, file: { courseId, category: "EXAM", ...PUBLISHED_FILES } }, select: { id: true, groupId: true, file: { select: { id: true, topic: true } } }, orderBy: [{ file: { year: "desc" } }, { file: { createdAt: "desc" } }, { id: "asc" }] }), searchParams,
+    getCourseTopics(courseId).then(topics => topics.length > 0, () => true),
   ]);
   if (!course) notFound();
   const paperTopics = new Map(sources.map(item => [item.file.id, item.file.topic]));
@@ -32,7 +36,7 @@ export default async function PracticePage({ params, searchParams }: {
   return <><Link className="back" href={`/courses/${courseId}`}>Back to {course.code}</Link>
     <span className="eyebrow">{course.code}</span><h1>Question practice</h1>
     <p className="muted">Attempt a question, check your work, then record how you did. Outcomes are self-reported, not automatically graded. Marking a question done is separate.</p>
-    <p className="catalog-links"><Link href={`/courses/${courseId}/exam?order=personal`}>Your exam order</Link><Link href={`/courses/${courseId}/confidence`}>Rate your topics</Link><Link href={`/courses/${courseId}/topics`}>Your topics</Link><Link href={`${route}/generated`}>Generate practice questions</Link></p>
+    <p className="catalog-links"><Link href={`/courses/${courseId}/exam?order=personal`}>Your exam order</Link>{tagged && <Link href={`/courses/${courseId}/confidence`}>Rate your topics</Link>}<Link href={`/courses/${courseId}/topics`}>Your topics</Link><Link href={`${route}/generated`}>Generate practice questions</Link></p>
     {notice.saved === "1" && <p className="notice" role="status">Practice outcome saved. Your course profile and priorities are updated.</p>}
     {notice.error && <p className="notice error" role="alert">{practiceMessage(notice.error)}</p>}
     {!questions.length && <p className="card muted">No published questions are ready for practice yet.</p>}

@@ -5,4 +5,8 @@
 .done { color: var(--success-text); font-weight: 600; }
 .undo { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: .95rem; text-decoration: underline; cursor: pointer; }
 .undo:hover { color: var(--link); }
+/* While the mark is being sent (fix list L2): the text says Saving… / Undoing…; this only dims it. */
+.button:disabled, .undo:disabled { opacity: .6; cursor: progress; }
+.button:disabled:hover { background: var(--surface); }
+.undo:disabled:hover { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { MockExamSitting } from "@/components/mock-exam-sitting";
 import { MockExamVersionsSection } from "@/components/mock-exam-versions";
 import { versionMessage } from "@/lib/mock-exam-version-rules";
-import { getMockExamVersions } from "@/lib/mock-exam-versions";
+import { checkAlternativeVersion, getMockExamVersions } from "@/lib/mock-exam-versions";
 import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
 import { getMockExam } from "@/lib/mock-exams";
@@ -24,8 +24,10 @@ export default async function MockExamPage({ params, searchParams }: {
   const { courseId, mockExamId } = await params;
   const { saved, submitted, error, same, version, version_error: versionError, available, length } = await searchParams;
   const user = await requireUser(`/courses/${encodeURIComponent(courseId)}/mock-exams/${encodeURIComponent(mockExamId)}`);
-  // US-46: the exam's versions are read with it (only the student's own).
-  const [course, found, family] = await Promise.all([getCourseById(courseId), getMockExam(user.id, mockExamId), getMockExamVersions(user.id, mockExamId)]);
+  // US-46: the exam's versions are read with it (only the student's own), and whether another one can be made (fix list L4).
+  const [course, found, family, versionCheck] = await Promise.all([
+    getCourseById(courseId), getMockExam(user.id, mockExamId), getMockExamVersions(user.id, mockExamId), checkAlternativeVersion(user.id, mockExamId),
+  ]);
   const count = (value?: string) => (value && /^\d{1,3}$/.test(value) ? Number(value) : undefined);
   // Another student's exam, or one of another course, looks the same as one that doesn't exist.
   if (!course || !found || found.courseId !== courseId) notFound();
@@ -54,6 +56,6 @@ export default async function MockExamPage({ params, searchParams }: {
       ? <>Your answers were marked against the answer keys. See each question below, or <Link href={`/courses/${encodeURIComponent(courseId)}/mock-exams/${encodeURIComponent(exam.id)}/results`}>See your results</Link>.</>
       : "Your answers could not be marked yet. Reload the page to try again."}</p>}
     <MockExamSitting exam={exam} />
-    <MockExamVersionsSection courseId={courseId} mockExamId={exam.id} family={family} />
+    <MockExamVersionsSection courseId={courseId} mockExamId={exam.id} family={family} check={versionCheck} />
   </>;
 }

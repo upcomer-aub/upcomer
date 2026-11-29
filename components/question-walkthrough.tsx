@@ -34,15 +34,26 @@ export function WalkthroughSteps({ steps, createdAt }: { steps: WalkthroughStep[
 // "Generate walkthrough", or "Try again" after a failure that may pass. A plain POST form; the note says it can take a
 // while. With JavaScript the button is disabled while waiting (WalkthroughSubmitButton); without it, a second click joins the
 // same request on the server (no second AI call, no extra count).
-export function WalkthroughGenerateForm({ courseId, questionId, retry }: { courseId: string; questionId: string; retry: boolean }) {
+// `mock`: the student's own mock exam the page was opened from, kept so its back link still leads there (fix list L3).
+export function WalkthroughGenerateForm({ courseId, questionId, retry, mock }: { courseId: string; questionId: string; retry: boolean; mock?: string }) {
   return <section className={styles.generate} aria-labelledby="generate-heading">
     <h2 id="generate-heading">Walkthrough</h2>
     {!retry && <p>No walkthrough has been made for this question yet.</p>}
     <form className={styles.form} action={generateWalkthroughAction}>
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="questionId" value={questionId} />
+      {mock && <input type="hidden" name="mock" value={mock} />}
       <WalkthroughSubmitButton label={retry ? "Try again" : "Generate walkthrough"} describedBy="generate-note" />
       <p className="muted" id="generate-note">Preparing a walkthrough can take up to a minute. Click once and wait: the page reloads by itself when it is ready.</p>
     </form>
+  </section>;
+}
+
+// Fix list L3: no walkthrough is stored and AI is not configured, so none can be made. Said up front, instead of a Generate
+// button that could only fail (like "AI practice is currently unavailable" on the practice generator).
+export function WalkthroughUnavailable() {
+  return <section className={styles.generate} aria-labelledby="generate-heading">
+    <h2 id="generate-heading">Walkthrough</h2>
+    <p className="notice" role="note">No walkthrough has been made for this question yet, and AI walkthroughs are currently unavailable, so one can&apos;t be made right now.</p>
   </section>;
 }

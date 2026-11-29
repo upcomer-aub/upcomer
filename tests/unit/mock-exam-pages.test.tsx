@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.re
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
 // US-46 (Lea Tass): the exam page also reads the exam's versions; one version here, so these tests are unchanged.
-vi.mock("@/lib/mock-exam-versions", () => ({ getMockExamVersions: vi.fn(async () => ({ current: 1, versions: [] })) }));
+vi.mock("@/lib/mock-exam-versions", () => ({ getMockExamVersions: vi.fn(async () => ({ current: 1, versions: [] })), checkAlternativeVersion: vi.fn(async () => ({ ok: true })) }));
 
 // US-49 marks a submitted exam; its own tests are in tests/unit/mock-marking*.test.ts*.
 vi.mock("@/lib/mock-marking", () => ({ markMockExam: async () => ({ ok: false, error: "unexpected" }) }));

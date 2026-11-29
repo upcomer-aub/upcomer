@@ -59,6 +59,17 @@ describe("the walkthrough link on an Upcomer Exam card (US-51)", () => {
     expect(frequency(question({ sourceQuestionId: undefined }), { courseId: "course-a" })).not.toContain("Step-by-step walkthrough");
   });
 
+  // Fix list L3: without AI, the page passes the questions that have a stored walkthrough ("only"); the others get no link.
+  it("links only the questions the page allows, when it limits them", () => {
+    const view = (only: ReadonlySet<string> | null) => renderToStaticMarkup(<PersonalExamView
+      questions={[question(), question({ id: "group-2", position: 7, sourceQuestionId: "q-7" })]} walkthrough={{ courseId: "course-a", only }} />);
+    const limited = view(new Set(["q-7"]));
+    expect(limited).not.toContain("q-shown");
+    expect(limited).toContain('aria-label="Step-by-step walkthrough of question 7" href="/courses/course-a/questions/q-7/walkthrough"');
+    expect(view(new Set())).not.toContain("Step-by-step walkthrough");
+    expect(view(null).match(/Step-by-step walkthrough<\/a>/g)).toHaveLength(2);
+  });
+
   it("is on every card of the personal order too", () => {
     const html = renderToStaticMarkup(<PersonalExamView questions={[question(), question({ id: "group-2", position: 7, sourceQuestionId: "q-7" })]} walkthrough={{ courseId: "course-a" }} />);
     expect(html).toContain('aria-label="Step-by-step walkthrough of question 3" href="/courses/course-a/questions/q-shown/walkthrough"');

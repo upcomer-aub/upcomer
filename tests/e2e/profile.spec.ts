@@ -106,24 +106,27 @@ test("a refused save keeps what was typed in every field", async ({ page }) => {
   await page.goto("/profile");
   const name = page.getByLabel("Name");
   const major = page.getByLabel("Major (optional)");
+  // Wait for each save's reply itself: the alert text may already be on the page from the save before.
+  const save = () => Promise.all([page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/profile")),
+    page.getByRole("button", { name: "Save profile" }).click()]);
   // Only spaces pass the browser's required check; the server refuses them.
   await name.fill("   ");
   await major.fill(`Kept Major ${stamp}`);
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await save();
   const error = page.locator("form").getByRole("alert");
   await expect(error).toHaveText("Enter your name.");
   await expect(name).toHaveValue("   ");
   await expect(major).toHaveValue(`Kept Major ${stamp}`);
   // A second refused save with a different major still keeps both.
   await major.fill(`Second Major ${stamp}`);
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await save();
   await expect(error).toHaveText("Enter your name.");
   await expect(major).toHaveValue(`Second Major ${stamp}`);
   await expect(name).toHaveValue("   ");
   // A name typed after a refusal is kept when the next refusal is for another field.
   await name.fill(`Typed Name ${stamp}`);
   await major.evaluate((input: HTMLInputElement) => { input.removeAttribute("maxlength"); input.value = "m".repeat(101); });
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await save();
   await expect(error).toHaveText("Your major must be 100 characters or fewer.");
   await expect(name).toHaveValue(`Typed Name ${stamp}`);
 });

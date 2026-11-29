@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { createMockExamAction, type MockExamFormState } from "@/app/courses/[courseId]/mock-exams/actions";
 import {
-  DIFFICULTY_HELP, DIFFICULTY_LABELS, MOCK_EXAM_DEFAULT_LENGTH, MOCK_EXAM_DIFFICULTIES, MOCK_EXAM_MAX_LENGTH, MOCK_EXAM_MIN_LENGTH,
+  DIFFICULTY_HELP, DIFFICULTY_LABELS, formLengthBounds, MOCK_EXAM_DIFFICULTIES, MOCK_EXAM_MAX_LENGTH, MOCK_EXAM_MIN_LENGTH,
   mockExamMessage, type MockExamOptions,
 } from "@/lib/mock-exam-rules";
 import { MINUTES_PER_QUESTION, MOCK_EXAM_TIME_LIMITS, suggestedTimeLimit, timeLimitLabel } from "@/lib/mock-exam-timing";
@@ -21,7 +21,9 @@ export function MockExamForm({ courseId, options }: { courseId: string; options:
   // key: a refused attempt re-renders the fields with what was chosen, even after React resets the form.
   const attempt = values ? JSON.stringify(values) : "new";
   const [typedLength, setTypedLength] = useState<string | null>(null);
-  const length = Number(typedLength ?? values?.length ?? MOCK_EXAM_DEFAULT_LENGTH);
+  // Fix list U4: the default and the most follow what this course has.
+  const bounds = formLengthBounds(options);
+  const length = Number(typedLength ?? values?.length ?? bounds.defaultLength);
   const suggestion = Number.isInteger(length) && length >= MOCK_EXAM_MIN_LENGTH && length <= MOCK_EXAM_MAX_LENGTH
     ? `Suggested for ${length} questions: ${timeLimitLabel(suggestedTimeLimit(length))} (about ${MINUTES_PER_QUESTION} minutes a question). `
     : "";
@@ -36,9 +38,9 @@ export function MockExamForm({ courseId, options }: { courseId: string; options:
       </label>)}
     </fieldset>}
     <label className="field" key={`length-${attempt}`}><span>Number of questions</span>
-      <input type="number" name="length" inputMode="numeric" min={MOCK_EXAM_MIN_LENGTH} max={MOCK_EXAM_MAX_LENGTH} defaultValue={values?.length ?? String(MOCK_EXAM_DEFAULT_LENGTH)} required
+      <input type="number" name="length" inputMode="numeric" min={MOCK_EXAM_MIN_LENGTH} max={bounds.max} defaultValue={values?.length ?? String(bounds.defaultLength)} required
         onChange={event => setTypedLength(event.target.value)} />
-      <span className="muted">{MOCK_EXAM_MIN_LENGTH} to {MOCK_EXAM_MAX_LENGTH}. This course has {options.total} {options.total === 1 ? "question" : "questions"} from past papers.</span>
+      <span className="muted">{MOCK_EXAM_MIN_LENGTH} to {bounds.max}. This course has {options.total} {options.total === 1 ? "question" : "questions"} from past papers.</span>
     </label>
     <label className="field" key={`difficulty-${attempt}`}><span>Difficulty</span>
       <select name="difficulty" defaultValue={values?.difficulty ?? "MIXED"}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { selectMockQuestions } from "@/lib/mock-exam-mix";
-import { cleanAnswer, complexityOf, mockExamMessage, parseMockExamConfig, parsePositions, tooLongMessage, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
+import { cleanAnswer, complexityOf, formLengthBounds, mockExamMessage, parseMockExamConfig, parsePositions, tooLongMessage, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
 
 const question = (index: number, over: Partial<PoolQuestion> = {}): PoolQuestion => ({
   id: `g${index}`, position: index, text: "x".repeat(index * 10), paperCount: 1, totalPapers: 8,
@@ -161,5 +161,18 @@ describe("answers that are too long", () => {
     expect(parsePositions("0,abc,<b>,123,7")).toEqual([7]);
     expect(parsePositions(undefined)).toEqual([]);
     expect(parsePositions("1,".repeat(150))).toEqual([]);
+  });
+});
+
+// Fix list U4.
+describe("formLengthBounds", () => {
+  it("defaults to 10, or every question of a smaller course, and never offers more than the course can give", () => {
+    expect(formLengthBounds({ total: 40, generated: 0 })).toEqual({ defaultLength: 10, max: 40 });
+    expect(formLengthBounds({ total: 5, generated: 0 })).toEqual({ defaultLength: 5, max: 5 });
+    expect(formLengthBounds({ total: 5, generated: 3 })).toEqual({ defaultLength: 5, max: 8 });
+    expect(formLengthBounds({ total: 500, generated: 9 })).toEqual({ defaultLength: 10, max: 50 });
+    // Never below the shortest exam.
+    expect(formLengthBounds({ total: 1, generated: 0 })).toEqual({ defaultLength: 3, max: 3 });
+    expect(formLengthBounds({ total: 0, generated: 0 })).toEqual({ defaultLength: 3, max: 3 });
   });
 });

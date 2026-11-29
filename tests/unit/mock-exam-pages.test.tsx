@@ -69,13 +69,36 @@ describe("the mock exams page (US-45)", () => {
     expect(html).toContain('<input type="checkbox" name="topic" value="tcp"/> TCP (5 questions)');
     expect(html).toContain('<input type="checkbox" name="topic" value="dns"/> DNS (1 question)');
     const length = /<input[^>]*name="length"[^>]*>/.exec(html)![0];
-    for (const attribute of ['type="number"', 'min="3"', 'max="50"', 'required=""', 'value="10"']) expect(length).toContain(attribute);
-    expect(html).toContain("3 to 50. This course has 12 questions from past papers.");
+    // 12 past-paper questions and no generated ones: 10 by default, at most 12 (fix list U4).
+    for (const attribute of ['type="number"', 'min="3"', 'max="12"', 'required=""', 'value="10"']) expect(length).toContain(attribute);
+    expect(html).toContain("3 to 12. This course has 12 questions from past papers.");
     for (const [value, label] of [["EASY", "Easier"], ["MEDIUM", "Medium"], ["HARD", "Harder"], ["MIXED", "Mixed"]]) expect(html).toMatch(new RegExp(`<option value="${value}"[^>]*>${label}</option>`));
     expect(html).toContain("Difficulty is estimated from each question&#x27;s length and number of parts");
     expect(html).toContain("Generate mock exam</button>");
     expect(html).toContain('<input type="hidden" name="courseId" value="course-a"/>');
   });
+  // Fix list U4: the form never suggests more questions than the course has.
+  it("defaults to every question of a small course, and allows up to 50 on a large one", async () => {
+    const lengthField = (html: string) => /<input[^>]*name="length"[^>]*>/.exec(html)![0];
+    mocks.getMockExamOptions.mockResolvedValue({ ...options, total: 5 });
+    let html = await listPage();
+    expect(lengthField(html)).toContain('value="5"');
+    expect(lengthField(html)).toContain('max="5"');
+    expect(html).toContain("3 to 5. This course has 5 questions from past papers.");
+    expect(html).toContain("Suggested for 5 questions");
+    // The student's generated questions raise the most, not the default.
+    mocks.getMockExamOptions.mockResolvedValue({ ...options, total: 5, generated: 4 });
+    html = await listPage();
+    expect(lengthField(html)).toContain('value="5"');
+    expect(lengthField(html)).toContain('max="9"');
+    mocks.getMockExamOptions.mockResolvedValue({ ...options, total: 40 });
+    html = await listPage();
+    expect(lengthField(html)).toContain('value="10"');
+    expect(lengthField(html)).toContain('max="40"');
+    mocks.getMockExamOptions.mockResolvedValue({ ...options, total: 200 });
+    expect(lengthField(await listPage())).toContain('max="50"');
+  });
+
   it("offers the student's generated practice questions only when they have some", async () => {
     const without = await listPage();
     expect(without).not.toContain('name="includeGenerated"');

@@ -353,7 +353,9 @@ test("a timed exam: no question before Start, a countdown, autosave, a refresh k
   // The time limit is off by default, and the suggestion follows the length.
   await page.goto(mockExams);
   await expect(page.getByLabel("Time limit")).toHaveValue("");
-  await expect(page.getByTestId("time-limit-hint")).toContainText("Suggested for 10 questions: 30 minutes");
+  // The course has 7 past-paper questions, so the form starts at 7, not 10 (fix list U4).
+  await expect(page.getByLabel("Number of questions")).toHaveValue("7");
+  await expect(page.getByTestId("time-limit-hint")).toContainText("Suggested for 7 questions:");
   await page.getByLabel("Number of questions").fill("3");
   await expect(page.getByTestId("time-limit-hint")).toContainText("Suggested for 3 questions: 10 minutes");
 

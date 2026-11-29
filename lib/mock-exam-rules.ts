@@ -7,6 +7,16 @@ import { isTimeLimit, MOCK_EXAM_TIME_LIMITS, TIME_UP_NOTICE } from "@/lib/mock-e
 export const MOCK_EXAM_MIN_LENGTH = 3;
 export const MOCK_EXAM_MAX_LENGTH = 50;
 export const MOCK_EXAM_DEFAULT_LENGTH = 10;
+
+// The form's length field for a course (fix list U4): it never offers more questions than the course can give. The default
+// is 10, or every past-paper question when there are fewer (never below 3); the most is the past-paper questions plus the
+// student's generated ones (never below 3, never above 50). The server still accepts 3 to 50 and makes a shorter exam
+// when it must, so this only keeps the form from suggesting an exam the course cannot fill.
+export function formLengthBounds(options: { total: number; generated: number }) {
+  const max = Math.min(MOCK_EXAM_MAX_LENGTH, Math.max(MOCK_EXAM_MIN_LENGTH, options.total + options.generated));
+  const defaultLength = Math.min(max, Math.max(MOCK_EXAM_MIN_LENGTH, Math.min(MOCK_EXAM_DEFAULT_LENGTH, options.total)));
+  return { defaultLength, max };
+}
 export const MOCK_ANSWER_MAX_LENGTH = 5000;
 // An answer as it is stored and measured: browsers post line breaks as "\r\n", which count once, and outer space is dropped.
 // A null character is dropped: the database cannot store one, and it would fail the whole save (fix list U2).

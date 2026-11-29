@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect }));
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// The course has tagged papers, so "Rate your topics" has something to rate (fix list L1 hides it otherwise).
+vi.mock("@/lib/topic-confidence", () => ({ getCourseTopics: async () => [{ topicKey: "tcp", topic: "TCP" }] }));
 vi.mock("@/lib/practice-set", async importOriginal => ({ ...(await importOriginal<object>()), getPracticeSet: mocks.getPracticeSet }));
 import PracticeSetPage from "@/app/courses/[courseId]/practice/weak-topics/page";
 

@@ -8,7 +8,8 @@ const expect = baseExpect.configure({ timeout: 15_000 });
 
 // US-46: an alternative version of a mock exam. One course with ten distinct TCP questions and two students. The student
 // generates a 3-question TCP exam (US-45), sits it, and asks for alternatives: version 2 and 3 share no question with
-// earlier versions, and a 4th is refused because only one unused question is left. Everything is deleted at the end; the
+// earlier versions, and a 4th is refused because only one unused question is left (the page says so in advance and
+// disables the button, fix list L4). Everything is deleted at the end; the
 // course takes its papers, questions, groups and mock exams with it.
 const stamp = String(Date.now()).slice(-8);
 const courseId = `qa-versions-${stamp}`;
@@ -112,7 +113,15 @@ test("version 3 avoids versions 1 and 2, and a 4th is refused with the count of 
   const thirdQuestions = await shown(page);
   expect(new Set([...firstQuestions, ...secondQuestions, ...thirdQuestions]).size).toBe(9);
   const thirdUrl = page.url();
-  await makeAlternative(page);
+  // Fix list L4: the page already knows a 4th can't be made, so the button is disabled and says why next to it.
+  const reason = "Only 1 unused question matches these settings (not in this exam or any of its versions), and a new version needs 3. Make a new mock exam with other topics or a shorter length instead.";
+  const versions = page.getByRole("region", { name: "Versions" });
+  const button = versions.getByRole("button", { name: "Make an alternative version" });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(reason);
+  await expect(versions.locator("#version-unavailable")).toHaveText(reason);
+  // The server still decides: the form, sent anyway (as without the check), is refused with the count.
+  await versions.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
   await expect(alert(page)).toHaveText("Only 1 unused question matches these settings (not in this exam or any of its versions), and a new version needs 3. Make a new mock exam with other topics or a shorter length instead.");
   expect(page.url().split("?")[0]).toBe(thirdUrl.split("?")[0]);
   expect(await db.mockExam.count({ where: { courseId, userId: users.owner.id } })).toBe(3);

@@ -1,4 +1,5 @@
 import { markQuestionAction } from "@/lib/question-progress-actions";
+import { PendingSubmitButton } from "./pending-submit-button";
 import styles from "./mark-done.module.css";
 
 // Marks one question of the Upcomer Exam done, or undoes the mark (US-21). A plain POST to a server action; the student
@@ -11,8 +12,9 @@ export function MarkDoneForm({ courseId, groupId, position, done, personal = fal
     <input type="hidden" name="choice" value={done ? "UNDO" : "DONE"} />
     {personal && <input type="hidden" name="order" value="personal" />}
     {done && <span className={styles.done}>✓ Done</span>}
-    <button className={done ? styles.undo : styles.button} type="submit" aria-label={done ? `Undo done on question ${position}` : `Mark question ${position} done`}>
-      {done ? "Undo" : "Mark done"}
-    </button>
+    {/* Disabled and saying "Saving…" / "Undoing…" while the mark is being sent (fix list L2). */}
+    <PendingSubmitButton className={done ? styles.undo : styles.button}
+      label={done ? "Undo" : "Mark done"} ariaLabel={done ? `Undo done on question ${position}` : `Mark question ${position} done`}
+      pendingLabel={done ? "Undoing…" : "Saving…"} pendingAriaLabel={done ? `Undoing done on question ${position}` : `Saving question ${position} as done`} />
   </form>;
 }

@@ -10,6 +10,8 @@ vi.mock("@/lib/auth", () => ({ requireAdmin: mocks.requireAdmin, getCurrentUser:
 vi.mock("@/lib/question-reports", () => ({ getReportQueue: mocks.getReportQueue }));
 vi.mock("@/lib/question-report-actions", () => ({ reportQuestionAction: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// The course has tagged papers, so "Rate your topics" has something to rate (fix list L1 hides it otherwise).
+vi.mock("@/lib/topic-confidence", () => ({ getCourseTopics: async () => [{ topicKey: "tcp", topic: "TCP" }] }));
 vi.mock("@/lib/consolidated-exam", () => ({ getConsolidatedExam: mocks.getConsolidatedExam }));
 vi.mock("@/lib/question-progress", () => ({ getCourseProgress: vi.fn().mockResolvedValue(new Map()) }));
 import QuestionReportsPage from "@/app/admin/reports/page";
@@ -108,5 +110,23 @@ describe("reporting from the Upcomer Exam (US-23)", () => {
     const hostile = await examPage({ report_error: "<img src=x onerror=alert(1)>" });
     expect(hostile).toContain("Your report could not be sent. Please try again.");
     expect(hostile).not.toContain("onerror");
+  });
+  // Fix list L2: with "at", the outcome is shown inside that question's card (where the student is), not at the top.
+  const card = (html: string, position: number) => {
+    const start = html.indexOf(`id="question-${position}"`);
+    return start < 0 ? "" : html.slice(start, html.indexOf("</li>", start));
+  };
+  it("shows the outcome inside the reported question's card when the address names it", async () => {
+    const sent = await examPage({ reported: "1", at: "1" });
+    expect(card(sent, 1)).toContain('<p class="notice" role="status">Thanks, your report was sent. An admin will check the question.</p>');
+    expect(sent.match(/Thanks, your report was sent\./g)).toHaveLength(1);
+    const refused = await examPage({ report_error: "duplicate", at: "1" });
+    expect(card(refused, 1)).toContain('<p class="notice error" role="alert">You already reported this question. An admin will check it.</p>');
+    expect(refused.match(/You already reported this question\./g)).toHaveLength(1);
+  });
+  it("keeps the outcome at the top when the named question is not on the page", async () => {
+    const html = await examPage({ reported: "1", at: "99" });
+    expect(html.match(/Thanks, your report was sent\./g)).toHaveLength(1);
+    expect(card(html, 1)).not.toContain("Thanks, your report was sent.");
   });
 });

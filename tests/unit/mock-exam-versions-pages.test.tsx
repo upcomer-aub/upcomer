@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // the notices with the count of unused questions, and the action (session user only, to the new version's own course).
 
 const mocks = vi.hoisted(() => ({
-  requireUser: vi.fn(), getCourseById: vi.fn(), getMockExam: vi.fn(), getMockExamVersions: vi.fn(), createAlternativeMockExam: vi.fn(),
+  requireUser: vi.fn(), getCourseById: vi.fn(), getMockExam: vi.fn(), getMockExamVersions: vi.fn(), createAlternativeMockExam: vi.fn(), checkAlternativeVersion: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
   redirect: vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT ${url}`); }),
 }));
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.re
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
 vi.mock("@/lib/mock-exams", () => ({ getMockExam: mocks.getMockExam }));
-vi.mock("@/lib/mock-exam-versions", () => ({ getMockExamVersions: mocks.getMockExamVersions, createAlternativeMockExam: mocks.createAlternativeMockExam }));
+vi.mock("@/lib/mock-exam-versions", () => ({ getMockExamVersions: mocks.getMockExamVersions, createAlternativeMockExam: mocks.createAlternativeMockExam, checkAlternativeVersion: mocks.checkAlternativeVersion }));
 vi.mock("@/app/courses/[courseId]/mock-exams/actions", () => ({ saveMockExamAction: vi.fn() }));
 import MockExamPage from "@/app/courses/[courseId]/mock-exams/[mockExamId]/page";
 import { createAlternativeMockExamAction } from "@/lib/mock-exam-version-actions";
@@ -44,6 +44,8 @@ beforeEach(() => {
   mocks.getCourseById.mockReset().mockResolvedValue(course);
   mocks.getMockExam.mockReset().mockResolvedValue(exam());
   mocks.getMockExamVersions.mockReset().mockResolvedValue(family);
+  // Another version can be made, unless a test says otherwise (fix list L4).
+  mocks.checkAlternativeVersion.mockReset().mockResolvedValue({ ok: true });
 });
 
 describe("mock exam page: versions (US-46)", () => {
@@ -92,6 +94,42 @@ describe("mock exam page: versions (US-46)", () => {
     mocks.getMockExam.mockResolvedValue(null);
     mocks.getMockExamVersions.mockResolvedValue({ current: 0, versions: [] });
     await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+});
+
+// Fix list L4: the page checks in advance whether another version can be made, and when it can't, the button is disabled
+// and says why next to it (in words, linked with aria-describedby), with the same message the refusal would give.
+describe("mock exam page: an alternative version that can't be made (fix list L4)", () => {
+  const button = (html: string) => /<button[^>]*>Make an alternative version<\/button>/.exec(html)?.[0] ?? "";
+  const reason = (html: string) => /<p class="muted" id="version-unavailable">(.*?)<\/p>/.exec(html)?.[1];
+
+  it("checks the session student's exam", async () => {
+    await page();
+    expect(mocks.checkAlternativeVersion).toHaveBeenCalledWith("student-1", "mock-2");
+  });
+  it("keeps the button enabled when a version can be made, or when the check could not tell", async () => {
+    for (const check of [{ ok: true }, null]) {
+      mocks.checkAlternativeVersion.mockResolvedValue(check);
+      const html = await page();
+      expect(button(html)).toBe('<button class="button" type="submit">Make an alternative version</button>');
+      expect(reason(html)).toBeUndefined();
+    }
+  });
+  it("disables the button and says why when every matching question is used", async () => {
+    mocks.checkAlternativeVersion.mockResolvedValue({ ok: false, error: "not_enough_questions", available: 0, length: 3 });
+    const html = await page();
+    expect(button(html)).toBe('<button class="button" type="submit" disabled="" aria-describedby="version-unavailable">Make an alternative version</button>');
+    expect(reason(html)).toBe("Every question matching these settings is already in this exam or one of its versions, and a new version needs 3. Make a new mock exam with other topics or a shorter length instead.");
+  });
+  it("says how many are left when some are, but too few", async () => {
+    mocks.checkAlternativeVersion.mockResolvedValue({ ok: false, error: "not_enough_questions", available: 2, length: 3 });
+    expect(reason(await page())).toBe("Only 2 unused questions match these settings (not in this exam or any of its versions), and a new version needs 3. Make a new mock exam with other topics or a shorter length instead.");
+  });
+  it("explains a topic that is no longer in the course the same way", async () => {
+    mocks.checkAlternativeVersion.mockResolvedValue({ ok: false, error: "topic_invalid", length: 3 });
+    const html = await page();
+    expect(button(html)).toContain('disabled=""');
+    expect(reason(html)).toBe("One of this exam&#x27;s topics is no longer in the course, so a version with the same settings can&#x27;t be made.");
   });
 });
 

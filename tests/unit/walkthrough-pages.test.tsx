@@ -5,14 +5,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 // error notice, the unverified badges and count, the AI-generated label, not found, and a visitor sent to log in.
 
 const mocks = vi.hoisted(() => ({
-  requireUser: vi.fn(), getCourseById: vi.fn(), getWalkthroughPage: vi.fn(),
+  requireUser: vi.fn(), getCourseById: vi.fn(), getWalkthroughPage: vi.fn(), findOwnMockExam: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
   redirect: vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT ${url}`); }),
 }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect }));
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
-vi.mock("@/lib/walkthroughs", () => ({ getWalkthroughPage: mocks.getWalkthroughPage }));
+vi.mock("@/lib/walkthroughs", () => ({ getWalkthroughPage: mocks.getWalkthroughPage, findOwnMockExam: mocks.findOwnMockExam }));
+// AI is configured unless a test says otherwise (fix list L3: without it, nothing can be generated).
+const ai = vi.hoisted(() => ({ configured: true }));
+vi.mock("@/lib/ai-client", () => ({ isAiConfigured: () => ai.configured }));
 vi.mock("@/lib/walkthrough-actions", () => ({ generateWalkthroughAction: vi.fn() }));
 import WalkthroughPage from "@/app/courses/[courseId]/questions/[questionId]/walkthrough/page";
 import { SOURCE_LABELS } from "@/components/source-label";
@@ -39,6 +42,8 @@ beforeEach(() => {
   mocks.requireUser.mockReset().mockResolvedValue({ id: "student-1", role: "STUDENT" });
   mocks.getCourseById.mockReset().mockResolvedValue(course);
   mocks.getWalkthroughPage.mockReset().mockResolvedValue(stored());
+  mocks.findOwnMockExam.mockReset().mockResolvedValue(true);
+  ai.configured = true;
 });
 
 describe("walkthrough page: access (US-51)", () => {
@@ -160,5 +165,65 @@ describe("walkthrough page: not made yet (US-51)", () => {
     expect(notices(html)).toEqual([["alert", escape(walkthroughMessage("unexpected"))]]);
     expect(html).not.toContain("onerror");
     expect(html).toContain(">Try again</button>");
+  });
+});
+
+describe("walkthrough page: AI not configured (fix list L3)", () => {
+  beforeEach(() => { ai.configured = false; });
+  const unavailable = "No walkthrough has been made for this question yet, and AI walkthroughs are currently unavailable, so one can&#x27;t be made right now.";
+
+  it("says up front that none can be made, with no Generate form", async () => {
+    mocks.getWalkthroughPage.mockResolvedValue({ question, walkthrough: null });
+    const html = await page();
+    expect(html).toContain(`<p class="notice" role="note">${unavailable}</p>`);
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("Generate walkthrough");
+    // The question and the AI-generated label are still shown.
+    expect(html).toContain("Explain the TCP three way handshake.");
+    expect(html).toContain('data-source="ai">AI-generated</span>');
+  });
+
+  it("shows only that notice, not an error, after a refused attempt", async () => {
+    mocks.getWalkthroughPage.mockResolvedValue({ question, walkthrough: null });
+    for (const error of ["not_configured", "timeout"]) {
+      const html = await page({ error });
+      expect(notices(html)).toEqual([]);
+      expect(html).toContain(unavailable);
+      expect(html).not.toContain("Try again");
+    }
+  });
+
+  it("still shows a stored walkthrough, without the notice", async () => {
+    const html = await page();
+    expect(html).toContain("Step 1:");
+    expect(html).not.toContain("currently unavailable");
+  });
+});
+
+describe("walkthrough page: the back link (fix list L3)", () => {
+  const backLink = (html: string) => /<a class="back" href="([^"]*)">([^<]*)<\/a>/.exec(html)!.slice(1);
+
+  it("goes back to the Upcomer Exam by default, without reading any mock exam", async () => {
+    expect(backLink(await page())).toEqual(["/courses/course-a/exam", "← Back to the Upcomer Exam"]);
+    expect(mocks.findOwnMockExam).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the student's own mock exam when opened from it", async () => {
+    expect(backLink(await page({ mock: "m-1" }))).toEqual(["/courses/course-a/mock-exams/m-1", "← Back to your mock exam"]);
+    expect(mocks.findOwnMockExam).toHaveBeenCalledWith("student-1", "course-a", "m-1");
+  });
+
+  it("ignores a mock exam that is not the student's own (or does not exist)", async () => {
+    mocks.findOwnMockExam.mockResolvedValue(false);
+    expect(backLink(await page({ mock: "someone-elses" }))).toEqual(["/courses/course-a/exam", "← Back to the Upcomer Exam"]);
+  });
+
+  it("keeps the mock exam through Generate, only when it is the student's own", async () => {
+    mocks.getWalkthroughPage.mockResolvedValue({ question, walkthrough: null });
+    expect(await page({ mock: "m-1" })).toContain('<input type="hidden" name="mock" value="m-1"/>');
+    mocks.findOwnMockExam.mockResolvedValue(false);
+    expect(await page({ mock: "someone-elses" })).not.toContain('name="mock"');
+    expect(await page()).not.toContain('name="mock"');
   });
 });

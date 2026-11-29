@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   question: { findFirst: vi.fn() },
-  questionWalkthrough: { findUnique: vi.fn(), createMany: vi.fn() },
+  questionWalkthrough: { findUnique: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+  mockExam: { findFirst: vi.fn() },
 }));
 const ai = vi.hoisted(() => ({ chatCompletion: vi.fn(), isAiConfigured: vi.fn() }));
 const logError = vi.hoisted(() => vi.fn());
@@ -26,7 +27,7 @@ vi.mock("@/lib/logger", () => ({ logError, errorCode: (error: unknown) => (error
 vi.mock("next/navigation", () => ({ redirect: nav.redirect, notFound: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: nav.requireUser, getCurrentUser: vi.fn() }));
 
-import { generateWalkthrough, getWalkthroughPage, questionTextHash, resetWalkthroughCalls } from "@/lib/walkthroughs";
+import { findOwnMockExam, generateWalkthrough, getWalkthroughPage, questionTextHash, resetWalkthroughCalls, walkthroughLinkFilter } from "@/lib/walkthroughs";
 import { generateWalkthroughAction } from "@/lib/walkthrough-actions";
 import { WALKTHROUGH_PROMPT_VERSION, WALKTHROUGH_QUESTION_MAX_LENGTH } from "@/lib/walkthrough-rules";
 import { resetRateLimits } from "@/lib/rate-limit";
@@ -366,5 +367,73 @@ describe("generateWalkthroughAction (US-51)", () => {
   it("encodes the IDs in the address", async () => {
     db.question.findFirst.mockResolvedValue(null);
     await expect(generateWalkthroughAction(form({ courseId: "a/b", questionId: "q?x=1" }))).rejects.toThrow("NEXT_REDIRECT /courses/a%2Fb/questions/q%3Fx%3D1/walkthrough?error=not_found");
+  });
+
+  // Fix list L3: opened from a mock exam, the page keeps "mock" so its back link still leads to that exam (the page checks
+  // the exam is the student's own). Without it, nothing is added.
+  const redirectedTo = async (fields: Record<string, string>) => {
+    await generateWalkthroughAction(form(fields)).catch(() => undefined);
+    return nav.redirect.mock.calls.at(-1)?.[0];
+  };
+  it("keeps the mock exam it was opened from, encoded, on success and on a refusal", async () => {
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", mock: "m-1" })).toBe("/courses/course-1/questions/q-1/walkthrough?mock=m-1");
+    ai.chatCompletion.mockResolvedValue({ ok: false, error: "truncated" });
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", mock: "m&x=<1>" })).toBe("/courses/course-1/questions/q-1/walkthrough?error=invalid_output&mock=m%26x%3D%3C1%3E");
+  });
+  it("adds nothing without a mock exam", async () => {
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1" })).toBe("/courses/course-1/questions/q-1/walkthrough");
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", mock: "" })).toBe("/courses/course-1/questions/q-1/walkthrough");
+  });
+});
+
+describe("walkthroughLinkFilter (fix list L3)", () => {
+  const stored = (questionId: string, text = QUESTION_TEXT) => ({ questionId, textHash: questionTextHash(QUESTION_TEXT), question: { text } });
+  beforeEach(() => { db.questionWalkthrough.findMany.mockReset().mockResolvedValue([]); });
+
+  it("puts no limit on the links, and reads nothing, while AI is configured", async () => {
+    expect(await walkthroughLinkFilter(["q-1", "q-2"])).toBeNull();
+    expect(db.questionWalkthrough.findMany).not.toHaveBeenCalled();
+  });
+  it("without AI, keeps only questions with a walkthrough stored for their current text and prompt version", async () => {
+    ai.isAiConfigured.mockReturnValue(false);
+    db.questionWalkthrough.findMany.mockResolvedValue([stored("q-1"), stored("q-2", "A corrected text")]);
+    expect([...(await walkthroughLinkFilter(["q-1", "q-2", "q-3", "q-1"]))!]).toEqual(["q-1"]);
+    expect(db.questionWalkthrough.findMany).toHaveBeenCalledWith({
+      where: { questionId: { in: ["q-1", "q-2", "q-3"] }, promptVersion: WALKTHROUGH_PROMPT_VERSION },
+      select: { questionId: true, textHash: true, question: { select: { text: true } } },
+    });
+  });
+  it("without AI and without questions, reads nothing", async () => {
+    ai.isAiConfigured.mockReturnValue(false);
+    expect([...(await walkthroughLinkFilter([]))!]).toEqual([]);
+    expect(db.questionWalkthrough.findMany).not.toHaveBeenCalled();
+  });
+  it("keeps every link when the read fails, and logs IDs and the error type only", async () => {
+    ai.isAiConfigured.mockReturnValue(false);
+    db.questionWalkthrough.findMany.mockRejectedValue(Object.assign(new Error(`read failed ${QUESTION_TEXT}`), { name: "PrismaClientKnownRequestError", code: "P1001" }));
+    expect(await walkthroughLinkFilter(["q-1"])).toBeNull();
+    expect(events()).toEqual([{ event: "walkthrough_retrieval_failed", entity: "links", questionCount: "1", errorType: "PrismaClientKnownRequestError", errorCode: "P1001" }]);
+    expect(JSON.stringify(logError.mock.calls)).not.toContain(QUESTION_TEXT);
+  });
+});
+
+describe("findOwnMockExam (fix list L3)", () => {
+  beforeEach(() => { db.mockExam.findFirst.mockReset().mockResolvedValue({ id: "m-1" }); });
+
+  it("is true only for the student's own mock exam in this course", async () => {
+    expect(await findOwnMockExam("student-1", "course-1", "m-1")).toBe(true);
+    expect(db.mockExam.findFirst).toHaveBeenCalledWith({ where: { id: "m-1", userId: "student-1", courseId: "course-1" }, select: { id: true } });
+    db.mockExam.findFirst.mockResolvedValue(null);
+    expect(await findOwnMockExam("student-1", "course-1", "someone-elses")).toBe(false);
+  });
+  it("is false, without reading, for an empty or overlong ID", async () => {
+    expect(await findOwnMockExam("student-1", "course-1", "")).toBe(false);
+    expect(await findOwnMockExam("student-1", "course-1", "m".repeat(101))).toBe(false);
+    expect(db.mockExam.findFirst).not.toHaveBeenCalled();
+  });
+  it("is false when the read fails, which is logged without the ID's text", async () => {
+    db.mockExam.findFirst.mockRejectedValue(Object.assign(new Error("down"), { name: "PrismaClientInitializationError" }));
+    expect(await findOwnMockExam("student-1", "course-1", "m-1")).toBe(false);
+    expect(events()).toEqual([{ event: "walkthrough_retrieval_failed", entity: "mock_exam", userId: "student-1", courseId: "course-1", errorType: "PrismaClientInitializationError", errorCode: undefined }]);
   });
 });

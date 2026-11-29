@@ -105,7 +105,14 @@ describe("reportQuestionAction", () => {
   it("requires a session for the exam page, then returns to the reported question", async () => {
     const location = await redirectedTo(reportQuestionAction(form({ courseId: "course-a", position: "3", ...valid })));
     expect(requireUser).toHaveBeenCalledWith("/courses/course-a/exam");
-    expect(location).toBe("/courses/course-a/exam?reported=1#question-3");
+    // "at" names the question (fix list L2): Next.js drops the #question-N of a redirect after a server action, so the page
+    // shows the outcome in that question's card and scrolls back to it.
+    expect(location).toBe("/courses/course-a/exam?reported=1&at=3#question-3");
+  });
+  it("returns a refusal to the reported question too", async () => {
+    tx.questionReport.findFirst.mockResolvedValue({ id: "report-0" });
+    const location = await redirectedTo(reportQuestionAction(form({ courseId: "course-a", position: "5", ...valid })));
+    expect(location).toBe("/courses/course-a/exam?report_error=duplicate&at=5#question-5");
   });
   it("returns the refusal without the note, and ignores a position that is not a number", async () => {
     tx.questionReport.findFirst.mockResolvedValue({ id: "report-0" });

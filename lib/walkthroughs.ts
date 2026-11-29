@@ -86,6 +86,39 @@ export async function getWalkthroughPage(userId: string, courseId: string, quest
   }
 }
 
+// Fix list L3: which of these questions the Upcomer Exam may link to a walkthrough. While AI is configured any question can
+// get one, so there is no limit (null) and nothing is read. Without it, only a question with a walkthrough stored for its
+// current text and prompt version is linked (one read for all of them); the others would lead to a page that can only say
+// "unavailable". A failed read keeps every link (null): the walkthrough page itself says what is available.
+export async function walkthroughLinkFilter(questionIds: string[]): Promise<ReadonlySet<string> | null> {
+  if (isAiConfigured()) return null;
+  const ids = [...new Set(questionIds.filter(Boolean))];
+  if (!ids.length) return new Set();
+  try {
+    const rows = await db.questionWalkthrough.findMany({
+      where: { questionId: { in: ids }, promptVersion: WALKTHROUGH_PROMPT_VERSION },
+      select: { questionId: true, textHash: true, question: { select: { text: true } } },
+    });
+    return new Set(rows.filter(row => row.textHash === questionTextHash(row.question.text)).map(row => row.questionId));
+  } catch (error) {
+    logError("walkthrough_retrieval_failed", { entity: "links", questionCount: String(ids.length), errorType: errorType(error), errorCode: errorCode(error) });
+    return null;
+  }
+}
+
+// Fix list L3: whether a mock exam named in the walkthrough page's address is the student's own, in this course, so its back
+// link may lead there. Anything else (another student's exam, a missing one, a failed read) is false and the page links back
+// to the Upcomer Exam. The ID itself is never logged.
+export async function findOwnMockExam(userId: string, courseId: string, mockExamId: string): Promise<boolean> {
+  if (!mockExamId || mockExamId.length > 100) return false;
+  try {
+    return Boolean(await db.mockExam.findFirst({ where: { id: mockExamId, userId, courseId }, select: { id: true } }));
+  } catch (error) {
+    logError("walkthrough_retrieval_failed", { entity: "mock_exam", userId, courseId: short(courseId), errorType: errorType(error), errorCode: errorCode(error) });
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Making a walkthrough.
 // ---------------------------------------------------------------------------------------------------------------------

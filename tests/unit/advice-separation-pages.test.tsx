@@ -20,6 +20,8 @@ vi.mock("@/lib/question-bank", async importOriginal => ({
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.getCurrentUser, requireUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// The course has tagged papers, so "Rate your topics" has something to rate (fix list L1 hides it otherwise).
+vi.mock("@/lib/topic-confidence", () => ({ getCourseTopics: async () => [{ topicKey: "tcp", topic: "TCP" }] }));
 vi.mock("@/lib/advice", () => ({ searchAdvice: mocks.searchAdvice, getAdviceOptions: mocks.getAdviceOptions, allowAdviceFeedRead: () => true }));
 vi.mock("@/lib/advice-votes", () => ({ getHelpfulCounts: mocks.getHelpfulCounts }));
 vi.mock("@/lib/advice-comments", () => ({ getAdviceComments: vi.fn(async () => new Map()) }));

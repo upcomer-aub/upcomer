@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
 import { NEUTRAL_WEAKNESS } from "@/lib/learning-profile";
 import { getPracticeSet, PRACTICE_SIZES, practiceSize, type PracticeTopic } from "@/lib/practice-set";
+import { getCourseTopics } from "@/lib/topic-confidence";
 import styles from "./practice-set.module.css";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,12 @@ export default async function PracticeSetPage({ params, searchParams }: {
   const course = await getCourseById(courseId);
   if (!course) notFound();
   const size = practiceSize(requested);
-  const set = await getPracticeSet(user.id, courseId, size);
+  // Whether the course has topics to rate: without a tagged paper the set can only follow the exam frequency, and "Rate your
+  // topics" would lead to a page with nothing to rate. A failed read (logged by getCourseTopics) keeps the link as before.
+  const [set, tagged] = await Promise.all([
+    getPracticeSet(user.id, courseId, size),
+    getCourseTopics(courseId).then(topics => topics.length > 0, () => true),
+  ]);
   const exam = `/courses/${courseId}/exam`;
   const rateTopics = <Link href={`/courses/${courseId}/confidence`}>Rate your topics</Link>;
   return <><Link className="back" href={`/courses/${courseId}`}>← Back to {course.code}</Link><span className="eyebrow">{course.code}</span><h1>Practice your weak topics</h1>
@@ -46,7 +52,9 @@ export default async function PracticeSetPage({ params, searchParams }: {
           </select>
           <button className="button" type="submit">Get practice set</button>
         </form>
-        {set.mode === "frequency"
+        {!tagged
+          ? <p className="notice" role="note">This course&apos;s papers aren&apos;t tagged with topics yet, so this set can&apos;t focus on weak topics yet. It follows the exam frequency: the most likely questions first.</p>
+          : set.mode === "frequency"
           ? <p className="notice" role="note">You have no weak topics in this course yet, so this set follows the exam frequency: the most likely questions first. {rateTopics} to focus it on what you find hard.</p>
           : <p className="muted">Weakest topics first. {rateTopics} to change the mix.</p>}
         {set.questions.length < size && <p className="muted" role="note">This course has only {plural(set.available, "question")}, so the set has all of them.</p>}

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { FileCategory } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { createAlternativeMockExam, getMockExamVersions } from "@/lib/mock-exam-versions";
+import { checkAlternativeVersion, createAlternativeMockExam, getMockExamVersions } from "@/lib/mock-exam-versions";
 import { createMockExam, getMockExam } from "@/lib/mock-exams";
 import { generatePracticeQuestions } from "@/lib/practice-generation";
 import { rebuildQuestionBank } from "@/lib/question-bank";
@@ -144,5 +144,58 @@ describe("alternative versions (US-46)", () => {
     const next = await questionsOf(second.id);
     expect(next).toHaveLength(4);
     expect(next.filter(item => used.some(old => old.generatedQuestionId === item.generatedQuestionId || old.text === item.text))).toEqual([]);
+  });
+});
+
+// Fix list L4: the page checks in advance whether another version can be made (checkAlternativeVersion, read-only). On the
+// real pool it must agree with createAlternativeMockExam at every step: possible exactly when a version is then made, and
+// otherwise the same refusal with the same count. It never makes an exam itself.
+describe("checking in advance whether an alternative version can be made (fix list L4)", () => {
+  // Makes versions one after another until one is refused, checking before each attempt; returns the checks made.
+  const walk = async (first: string) => {
+    const checks: unknown[] = [];
+    let current = first;
+    for (let step = 0; step < 10; step++) {
+      const before = await db.mockExam.count({ where: { userId: ids.student } });
+      const check = await checkAlternativeVersion(ids.student, current);
+      expect(await db.mockExam.count({ where: { userId: ids.student } })).toBe(before);
+      checks.push(check);
+      const result = await createAlternativeMockExam(ids.student, current);
+      if (check && check.ok) {
+        expect(result.ok, `step ${step}`).toBe(true);
+      } else {
+        expect(result, `step ${step}`).toEqual(check);
+        return checks;
+      }
+      current = result.ok ? result.id : current;
+    }
+    throw new Error("never refused");
+  };
+
+  it("agrees with making versions, up to the refusal when every matching question is used", async () => {
+    const checks = await walk(await original());
+    expect(checks.at(-1)).toEqual({ ok: false, error: "not_enough_questions", available: 0, length: 3 });
+    expect(checks.slice(0, -1).every(check => (check as { ok: boolean }).ok)).toBe(true);
+  });
+
+  it("agrees when some, but too few, unused questions are left", async () => {
+    expect(await walk(await original({ length: "5" }))).toEqual([{ ok: false, error: "not_enough_questions", available: 4, length: 5 }]);
+  });
+
+  it("agrees for an exam of all topics and for one with the student's generated questions", async () => {
+    await walk(await original({ topics: [], length: "4" }));
+    await walk(await original({ length: "4", difficulty: "EASY", includeGenerated: true }));
+  });
+
+  it("agrees after a regroup nulled the stored groups (questions matched by text)", async () => {
+    const first = await original({ topics: ["dns"] });
+    await db.mockExamQuestion.updateMany({ where: { mockExamId: first }, data: { groupId: null } });
+    expect(await walk(first)).toEqual([{ ok: false, error: "not_enough_questions", available: 0, length: 3 }]);
+  });
+
+  it("can't tell (null) for another student's exam or an unknown one", async () => {
+    const first = await original();
+    expect(await checkAlternativeVersion(ids.other, first)).toBeNull();
+    expect(await checkAlternativeVersion(ids.student, "no-such-exam")).toBeNull();
   });
 });

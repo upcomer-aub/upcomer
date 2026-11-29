@@ -91,11 +91,14 @@ test("a student reports a wrong grouping, and a second report of the same questi
   await logIn(page, students.a.email);
   await page.goto(exam);
   await report(page, 1, /Different questions are shown as one/, note);
-  // The action returns to #question-1; Next.js drops the fragment on a client-side redirect, and the notice is at the top.
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?reported=1(#question-1)?$`));
+  // The action returns to #question-1; Next.js drops the fragment on a client-side redirect, so "at" names the question
+  // and the notice is in its card (fix list L2).
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?reported=1&at=1(#question-1)?$`));
   await expect(page.getByRole("status")).toContainText("Thanks, your report was sent.");
+  await expect(page.locator("#question-1").getByRole("status")).toContainText("Thanks, your report was sent.");
   await report(page, 1, /The text is wrong/);
   await expect(page.locator("p.notice.error")).toHaveText("You already reported this question. An admin will check it.");
+  await expect(page.locator("#question-1 p.notice.error")).toHaveText("You already reported this question. An admin will check it.");
   const stored = await db.questionReport.findMany({ where: { courseId } });
   expect(stored).toHaveLength(1);
   expect(stored[0]).toMatchObject({ reporterId: students.a.id, reason: "WRONG_GROUPING", note, status: "OPEN", questionText: "What is the difference between TCP and UDP?" });

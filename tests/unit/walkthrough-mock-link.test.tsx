@@ -20,14 +20,15 @@ const exam = (questions: Partial<MockExamView["questions"][number]>[], over: Par
   })),
   ...over,
 }) as MockExamView;
-const links = (html: string) => [...html.matchAll(/<a href="([^"]*\/walkthrough)" aria-label="([^"]*)">Step-by-step walkthrough<\/a> \(AI-generated\)/g)].map(match => [match[1], match[2]]);
+const links = (html: string) => [...html.matchAll(/<a href="([^"]*\/walkthrough(?:\?[^"]*)?)" aria-label="([^"]*)">Step-by-step walkthrough<\/a> \(AI-generated\)/g)].map(match => [match[1], match[2]]);
 
 describe("walkthrough links on a mock exam (US-51, 6b)", () => {
+  // The link names the mock exam ("mock"), so the walkthrough page leads back to it (fix list L3).
   it("links each past-paper question of a submitted exam to its walkthrough, named by its number", () => {
     const html = renderToStaticMarkup(<MockExamSitting exam={exam([{ questionId: "q-a" }, { questionId: "q-b" }])} />);
     expect(links(html)).toEqual([
-      ["/courses/course-a/questions/q-a/walkthrough", "Step-by-step walkthrough of question 1"],
-      ["/courses/course-a/questions/q-b/walkthrough", "Step-by-step walkthrough of question 2"],
+      ["/courses/course-a/questions/q-a/walkthrough?mock=mock-1", "Step-by-step walkthrough of question 1"],
+      ["/courses/course-a/questions/q-b/walkthrough?mock=mock-1", "Step-by-step walkthrough of question 2"],
     ]);
   });
 
@@ -49,11 +50,13 @@ describe("walkthrough links on a mock exam (US-51, 6b)", () => {
 
   it("has no link for a generated practice question (no past-paper source)", () => {
     const html = renderToStaticMarkup(<MockExamSitting exam={exam([{ questionId: null, paperCount: 0 }, { questionId: "q-b" }])} />);
-    expect(links(html)).toEqual([["/courses/course-a/questions/q-b/walkthrough", "Step-by-step walkthrough of question 2"]]);
+    expect(links(html)).toEqual([["/courses/course-a/questions/q-b/walkthrough?mock=mock-1", "Step-by-step walkthrough of question 2"]]);
   });
 
   it("encodes the IDs in the address", () => {
     const html = renderToStaticMarkup(<MockExamSitting exam={exam([{ questionId: "q/1?x" }], { courseId: "c 1" })} />);
-    expect(html).toContain('href="/courses/c%201/questions/q%2F1%3Fx/walkthrough"');
+    expect(html).toContain('href="/courses/c%201/questions/q%2F1%3Fx/walkthrough?mock=mock-1"');
+    const odd = renderToStaticMarkup(<MockExamSitting exam={exam([{ questionId: "q-a" }], { id: "m 1&x" })} />);
+    expect(odd).toContain('href="/courses/course-a/questions/q-a/walkthrough?mock=m%201%26x"');
   });
 });

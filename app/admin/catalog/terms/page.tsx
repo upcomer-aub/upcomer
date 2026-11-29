@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CatalogForm } from "@/components/catalog-form";
 import { CatalogNotice } from "@/components/catalog-notice";
 import { requireAdmin } from "@/lib/auth";
 import { saveTermAction } from "@/lib/catalog-admin-actions";
@@ -12,11 +13,11 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
   const { terms } = await getCatalogAdminData();
   return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Terms</h1>
     <CatalogNotice entity="term" {...notice} />
-    <form className="card form" action={saveTermAction}>
+    <CatalogForm action={saveTermAction} entity="term" key={terms.length}>
       <h2>Add a term</h2>
       <label className="field"><span>Name</span><input name="name" placeholder="Fall" required /></label>
       <button className="button" type="submit">Add term</button>
-    </form>
+    </CatalogForm>
     <h2>All terms</h2>
     {terms.length ? <ul className="list catalog-list">{terms.map(term => <li className="card" key={term.id}>
       <h3>{term.name}</h3>

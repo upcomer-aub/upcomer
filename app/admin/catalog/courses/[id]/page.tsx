@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CatalogForm } from "@/components/catalog-form";
 import { CatalogNotice } from "@/components/catalog-notice";
 import { CourseFields } from "@/components/course-fields";
 import { requireAdmin } from "@/lib/auth";
@@ -15,11 +16,11 @@ export default async function EditCoursePage({ params, searchParams }: { params:
   if (!course) notFound();
   return <><Link className="back" href="/admin/catalog/courses">← Back to courses</Link><span className="eyebrow">Admin</span><h1>Edit Course</h1>
     <CatalogNotice entity="course" {...notice} />
-    <form className="card form" action={saveCourseAction}>
+    <CatalogForm action={saveCourseAction} entity="course">
       <input type="hidden" name="id" value={course.id} />
       <CourseFields faculties={faculties} professors={professors}
         course={{ code: course.code, name: course.name, facultyId: course.facultyId, professorIds: course.professors.map(item => item.professorId) }} />
       <button className="button" type="submit">Save course</button>
-    </form>
+    </CatalogForm>
   </>;
 }

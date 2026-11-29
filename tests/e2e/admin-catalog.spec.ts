@@ -116,6 +116,11 @@ test("a course code that already exists is refused, however it is written", asyn
   await page.getByLabel("Faculty").selectOption({ label: "Faculty of Engineering" });
   await page.getByRole("button", { name: "Add course" }).click();
   await expect(page.getByText("A course with code EECE350 already exists.")).toBeVisible();
+  // Fix list I1: the form stays as it was typed, so only the code needs changing.
+  await expect(page).toHaveURL(/\/admin\/catalog\/courses$/);
+  await expect(page.getByLabel("Code")).toHaveValue("eece 350");
+  await expect(page.getByLabel("Name")).toHaveValue("Computer Networks Again");
+  await expect(page.getByLabel("Faculty")).toHaveValue("faculty-eng");
 
   await page.goto("/?q=EECE350");
   // Match by the exact code, since another course's name may mention EECE350.

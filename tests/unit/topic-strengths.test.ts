@@ -220,7 +220,7 @@ describe("getTopicStrengths", () => {
   it("reads this student's profile in this course and the course's published exam topics only", async () => {
     const result = await getTopicStrengths("student-1", "course-a");
     expect(learningTopic.findMany.mock.calls[0][0].where).toEqual({ userId: "student-1", courseId: "course-a" });
-    expect(courseFile.findMany.mock.calls[0][0].where).toMatchObject({ courseId: "course-a", category: "EXAM", status: "PUBLISHED" });
+    expect(courseFile.findMany.mock.calls[0][0].where).toEqual({ courseId: "course-a", category: "EXAM", status: "PUBLISHED", questions: { some: { excludedFromBank: false } } });
     expect(result.state).toBe("ok");
     // The topic is named as the newest paper writes it, and its frequency is its number of papers.
     expect(result.weakest).toMatchObject([{ topicKey: "tcp", topic: "Tcp", paperCount: 2 }]);

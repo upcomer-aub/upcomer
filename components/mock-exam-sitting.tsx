@@ -1,7 +1,8 @@
 import { saveMockExamAction, startMockExamAction } from "@/app/courses/[courseId]/mock-exams/actions";
+import { MockAnswerBox } from "@/components/mock-answer-box";
 import { MockExamTimer } from "@/components/mock-exam-timer";
+import { MockSubmitButton } from "@/components/mock-submit-button";
 import type { MockExamView } from "@/lib/mock-exams";
-import { MOCK_ANSWER_MAX_LENGTH } from "@/lib/mock-exam-rules";
 import { timeLimitLabel } from "@/lib/mock-exam-timing";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
 import styles from "./mock-exam-sitting.module.css";
@@ -27,17 +28,17 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
   return <form action={saveMockExamAction}>
     <input type="hidden" name="courseId" value={exam.courseId} />
     <input type="hidden" name="mockExamId" value={exam.id} />
-    {!submitted && exam.remainingMs !== null && <MockExamTimer remainingMs={exam.remainingMs} examUrl={`/courses/${exam.courseId}/mock-exams/${exam.id}`} />}
-    <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>
+    {/* A timed exam's countdown shows the count itself and updates it after each autosave (fix list U3). */}
+    {!submitted && exam.remainingMs !== null
+      ? <MockExamTimer remainingMs={exam.remainingMs} examUrl={`/courses/${exam.courseId}/mock-exams/${exam.id}`} answered={answered} total={exam.questions.length} />
+      : <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>}
     <ol className="list question-list">{exam.questions.map(question => <li className={`card ${styles.question}`} key={question.id} data-kind={question.paperCount === 0 ? "generated" : "past-paper"}>
       <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""}</span>
       <p className={styles.text}>{question.text}</p>
       <p className="muted" data-source>{question.paperCount === 0
         ? `Generated practice question${question.sourcePapers.length ? `, based on ${question.sourcePapers.join(", ")}` : ""}. It did not appear in a past paper.`
         : `Appeared in ${question.paperCount} of ${question.totalPapers} ${question.totalPapers === 1 ? "paper" : "papers"}${question.sourcePapers.length ? `: ${question.sourcePapers.join(", ")}` : ""}`}</p>
-      <label className="field"><span>Your answer to question {question.position}</span>
-        <textarea name={`answer_${question.id}`} defaultValue={question.answer ?? ""} rows={6} maxLength={MOCK_ANSWER_MAX_LENGTH} readOnly={submitted} />
-      </label>
+      <MockAnswerBox id={`answer-${question.id}`} name={`answer_${question.id}`} position={question.position} defaultValue={question.answer ?? ""} readOnly={submitted} />
       {/* US-49: the marking against the answer key, once the exam is marked. */}
       {submitted && question.outcome && <div className={styles.marking} data-marking={question.outcome}>
         <p><strong data-outcome>{OUTCOME_LABELS[question.outcome]}</strong></p>
@@ -52,7 +53,8 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
       ? <p className="muted">{exam.timedOut ? "Time ran out, so the answers saved by then were submitted. They are locked." : "Submitted. Your answers are locked."}{exam.markedAt && " Each answer is marked only against the key points an admin wrote for the question; a question without a key is not marked."}</p>
       : <div className={styles.actions}>
         <button className="button" type="submit" name="intent" value="save">Save progress</button>
-        <button className="button" type="submit" name="intent" value="submit">Submit exam</button>
+        {/* Asks first when answers are blank (fix list U5). */}
+        <MockSubmitButton />
         <p className="muted">Submitting saves your answers and locks them. You can&apos;t change them afterwards.</p>
       </div>}
   </form>;

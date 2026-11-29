@@ -7,9 +7,20 @@ import { isTimeLimit, MOCK_EXAM_TIME_LIMITS, TIME_UP_NOTICE } from "@/lib/mock-e
 export const MOCK_EXAM_MIN_LENGTH = 3;
 export const MOCK_EXAM_MAX_LENGTH = 50;
 export const MOCK_EXAM_DEFAULT_LENGTH = 10;
+
+// The form's length field for a course (fix list U4): it never offers more questions than the course can give. The default
+// is 10, or every past-paper question when there are fewer (never below 3); the most is the past-paper questions plus the
+// student's generated ones (never below 3, never above 50). The server still accepts 3 to 50 and makes a shorter exam
+// when it must, so this only keeps the form from suggesting an exam the course cannot fill.
+export function formLengthBounds(options: { total: number; generated: number }) {
+  const max = Math.min(MOCK_EXAM_MAX_LENGTH, Math.max(MOCK_EXAM_MIN_LENGTH, options.total + options.generated));
+  const defaultLength = Math.min(max, Math.max(MOCK_EXAM_MIN_LENGTH, Math.min(MOCK_EXAM_DEFAULT_LENGTH, options.total)));
+  return { defaultLength, max };
+}
 export const MOCK_ANSWER_MAX_LENGTH = 5000;
 // An answer as it is stored and measured: browsers post line breaks as "\r\n", which count once, and outer space is dropped.
-export const cleanAnswer = (value: string) => value.replace(/\r\n?/g, "\n").trim();
+// A null character is dropped: the database cannot store one, and it would fail the whole save (fix list U2).
+export const cleanAnswer = (value: string) => value.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim();
 
 export const MOCK_EXAM_DIFFICULTIES = ["EASY", "MEDIUM", "HARD", "MIXED"] as const;
 export type MockExamDifficultyName = (typeof MOCK_EXAM_DIFFICULTIES)[number];
@@ -66,11 +77,24 @@ export function mixMessage(basis: string | null, weakTopics: string[]): string |
   }
 }
 
+// When only some answers were too long (fix list U2): which ones, by their position in the exam. The others were saved.
+export function tooLongMessage(positions: number[]): string {
+  const list = positions.length === 1 ? `Answer ${positions[0]} was` : `Answers ${positions.slice(0, -1).join(", ")} and ${positions.at(-1)} were`;
+  return `${list} not saved because ${positions.length === 1 ? "it is" : "they are"} longer than ${MOCK_ANSWER_MAX_LENGTH} characters. Your other answers were saved.`;
+}
+// The `q` query value of the exam page: the positions of answers that were too long. Only small whole numbers are kept,
+// so nothing else from the URL is ever shown.
+export function parsePositions(value: string | undefined): number[] {
+  if (!value || value.length > 200) return [];
+  const positions = value.split(",").filter(part => /^\d{1,2}$/.test(part)).map(Number).filter(position => position >= 1);
+  return [...new Set(positions)].sort((a, b) => a - b);
+}
+
 export function sittingMessage(error: string) {
   switch (error) {
     case "not_found": return "That mock exam doesn't exist.";
     case "already_submitted": return "This exam was already submitted, so its answers can't change.";
-    case "answer_too_long": return `Keep each answer to ${MOCK_ANSWER_MAX_LENGTH} characters or fewer.`;
+    case "answer_too_long": return `An answer was not saved because it is longer than ${MOCK_ANSWER_MAX_LENGTH} characters. Your other answers were saved.`;
     case "time_up": return TIME_UP_NOTICE;
     case "not_started": return "Start the exam before you answer.";
     default: return "Your answers could not be saved. Please try again.";

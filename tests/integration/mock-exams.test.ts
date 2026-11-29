@@ -143,15 +143,15 @@ describe("US-45: the sitting flow", () => {
     const id = await mustGenerate({ length: "3" });
     const exam = await examOf(id);
     const [first, second] = exam.questions;
-    expect(await saveMockExam(ids.student, id, { [first.id]: "  my first answer ", [second.id]: "second" }, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, id, { [first.id]: "  my first answer ", [second.id]: "second" }, false)).toMatchObject({ ok: true, submitted: false });
     const reloaded = await examOf(id);
     expect(reloaded.questions.map(question => question.answer)).toEqual(["my first answer", "second", null]);
     expect(reloaded.status).toBe("IN_PROGRESS");
 
-    expect(await saveMockExam(ids.student, id, { [first.id]: "changed", [second.id]: "" }, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, id, { [first.id]: "changed", [second.id]: "" }, false)).toMatchObject({ ok: true, submitted: false });
     expect((await examOf(id)).questions.map(question => question.answer)).toEqual(["changed", null, null]);
 
-    expect(await saveMockExam(ids.student, id, { [first.id]: "final answer" }, true)).toEqual({ ok: true, submitted: true });
+    expect(await saveMockExam(ids.student, id, { [first.id]: "final answer" }, true)).toMatchObject({ ok: true, submitted: true });
     const submitted = await examOf(id);
     expect(submitted.status).toBe("SUBMITTED");
     expect(submitted.submittedAt).not.toBeNull();
@@ -165,14 +165,23 @@ describe("US-45: the sitting flow", () => {
     const mine = await mustGenerate();
     const another = await mustGenerate();
     const foreign = (await examOf(another)).questions[0];
-    expect(await saveMockExam(ids.student, mine, { [foreign.id]: "sneaky" }, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, mine, { [foreign.id]: "sneaky" }, false)).toMatchObject({ ok: true, submitted: false });
     expect((await examOf(another)).questions[0].answer).toBeNull();
   });
 
-  it("refuses an answer that is too long", async () => {
-    const id = await mustGenerate();
-    const [question] = (await examOf(id)).questions;
-    expect(await saveMockExam(ids.student, id, { [question.id]: "x".repeat(5001) }, false)).toEqual({ ok: false, error: "answer_too_long" });
+  // Fix list U2: one answer that is too long must not lose the others, and a null character must not fail the save.
+  it("saves the other answers when one is too long, strips null characters, and does not lock on submit", async () => {
+    const id = await mustGenerate({ length: "3" });
+    const [first, second, third] = (await examOf(id)).questions;
+    const answers = { [first.id]: "valid answer", [second.id]: "x".repeat(5001), [third.id]: "with\u0000null" };
+    expect(await saveMockExam(ids.student, id, answers, false)).toEqual({ ok: false, error: "answer_too_long", tooLong: [second.position], answeredCount: 2 });
+    expect((await examOf(id)).questions.map(question => question.answer)).toEqual(["valid answer", null, "withnull"]);
+
+    expect(await saveMockExam(ids.student, id, answers, true)).toEqual({ ok: false, error: "answer_too_long", tooLong: [second.position], answeredCount: 2 });
+    expect((await examOf(id)).status).toBe("IN_PROGRESS");
+    // Shortened, the submit goes through.
+    expect(await saveMockExam(ids.student, id, { ...answers, [second.id]: "short" }, true)).toEqual({ ok: true, submitted: true, answeredCount: 3 });
+    expect((await examOf(id)).questions.map(question => question.answer)).toEqual(["valid answer", "short", "withnull"]);
   });
 
   it("counts a line break once, so an answer the browser allowed is saved", async () => {
@@ -180,7 +189,7 @@ describe("US-45: the sitting flow", () => {
     const [question] = (await examOf(id)).questions;
     // 4999 characters as typed; a browser posts each line break as two.
     const posted = Array.from({ length: 2500 }, () => "x").join("\r\n");
-    expect(await saveMockExam(ids.student, id, { [question.id]: posted }, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, id, { [question.id]: posted }, false)).toMatchObject({ ok: true, submitted: false });
     expect((await examOf(id)).questions[0].answer).toHaveLength(4999);
   });
 
@@ -188,12 +197,12 @@ describe("US-45: the sitting flow", () => {
     const id = await mustGenerate({ length: "8" });
     const exam = await examOf(id);
     const answers = Object.fromEntries(exam.questions.map(question => [question.id, `answer ${question.position}`]));
-    expect(await saveMockExam(ids.student, id, answers, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, id, answers, false)).toMatchObject({ ok: true, submitted: false });
     const first = await db.mockExamQuestion.findMany({ where: { mockExamId: id }, orderBy: { position: "asc" }, select: { id: true, answer: true, answeredAt: true } });
     expect(first.map(question => question.answer)).toEqual(exam.questions.map(question => `answer ${question.position}`));
     // Saving again with one answer changed moves only that answer's time.
     await new Promise(resolve => setTimeout(resolve, 20));
-    expect(await saveMockExam(ids.student, id, { ...answers, [first[0].id]: "changed" }, false)).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(ids.student, id, { ...answers, [first[0].id]: "changed" }, false)).toMatchObject({ ok: true, submitted: false });
     const second = await db.mockExamQuestion.findMany({ where: { mockExamId: id }, orderBy: { position: "asc" }, select: { answer: true, answeredAt: true } });
     expect(second[0].answer).toBe("changed");
     expect(second[0].answeredAt!.getTime()).toBeGreaterThan(first[0].answeredAt!.getTime());
@@ -555,7 +564,7 @@ describe("US-48: timed mock exams", () => {
     const deadline = await moveDeadline(id, 1_000);
     // One second late is inside the five seconds of grace: reading it changes nothing.
     expect((await getMockExam(timer.student, id))!).toMatchObject({ status: "IN_PROGRESS", remainingMs: 0 });
-    expect(await saveMockExam(timer.student, id, { [first.id]: "typed at the last second" }, "finish")).toEqual({ ok: true, submitted: true, timedOut: true, remainingMs: 0 });
+    expect(await saveMockExam(timer.student, id, { [first.id]: "typed at the last second" }, "finish")).toMatchObject({ ok: true, submitted: true, timedOut: true, remainingMs: 0 });
     const after = await raw(id);
     expect(after).toMatchObject({ status: "SUBMITTED", timedOut: true });
     expect(after.submittedAt!.getTime()).toBe(deadline.getTime());
@@ -589,9 +598,9 @@ describe("US-48: timed mock exams", () => {
   it("leaves untimed exams exactly as they were", async () => {
     const id = await make(undefined);
     const [first] = (await raw(id)).questions;
-    expect(await saveMockExam(timer.student, id, { [first.id]: "no clock" }, "finish")).toEqual({ ok: true, submitted: false });
+    expect(await saveMockExam(timer.student, id, { [first.id]: "no clock" }, "finish")).toMatchObject({ ok: true, submitted: false });
     expect(await finalizeExpiredMockExams({ userId: timer.student })).toEqual([]);
     expect((await getMockExam(timer.student, id))!).toMatchObject({ status: "IN_PROGRESS", locked: false, remainingMs: null, timedOut: false });
-    expect(await saveMockExam(timer.student, id, {}, true)).toEqual({ ok: true, submitted: true });
+    expect(await saveMockExam(timer.student, id, {}, true)).toMatchObject({ ok: true, submitted: true });
   });
 });

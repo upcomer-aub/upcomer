@@ -182,11 +182,20 @@ test("the student sees a rejection with its reason, and a published file reaches
 test("a non-PDF or empty file is refused with a reason (acceptance test 3)", async ({ page }) => {
   await logIn(page, students.a.email);
   const docx = { name: "notes.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]) };
-  await submit(page, { title: titles.refused, file: docx });
-  await expect(page).toHaveURL(/\/submit\?error=unsupported_type&courseId=course-eece350&category=EXAM$/);
+  await page.goto("/submit");
+  await page.getByLabel("Year").fill("2024");
+  await page.locator('select[name="courseId"]').selectOption("course-eece350");
+  await page.getByLabel("Title").fill(titles.refused);
+  await page.getByLabel("File").setInputFiles(docx);
+  await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.locator("p.notice.error")).toHaveText("Only PDF files can be submitted.");
-  // The course stays chosen after the refusal.
+  // Fix list U7: the page does not reload, so everything typed stays: the course, the year, the title and the file.
+  await expect(page).toHaveURL(/\/submit$/);
   await expect(page.locator('select[name="courseId"]')).toHaveValue("course-eece350");
+  await expect(page.getByLabel("Year")).toHaveValue("2024");
+  await expect(page.getByLabel("Title")).toHaveValue(titles.refused);
+  expect(await page.getByLabel("File").evaluate((input: HTMLInputElement) => input.files?.[0]?.name)).toBe("notes.docx");
+  await expect(page.locator("p.notice.error")).toHaveCount(1);
 
   await submit(page, { title: titles.refused, file: { name: "empty.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) } });
   await expect(page.locator("p.notice.error")).toHaveText("The selected file is empty.");

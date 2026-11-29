@@ -161,12 +161,13 @@ describe("catalog page access", () => {
 describe("Admin link in the header", () => {
   it("is shown to an admin", async () => {
     getCurrentUser.mockResolvedValue(admin);
-    expect(renderToStaticMarkup(await RootLayout({ children: null }))).toContain('<a href="/admin/catalog">Admin</a>');
+    // Fix list I3: it opens the admin home, which links to every admin area.
+    expect(renderToStaticMarkup(await RootLayout({ children: null }))).toContain('<a href="/admin">Admin</a>');
   });
   it("is hidden from a student and a visitor", async () => {
     getCurrentUser.mockResolvedValue(student);
-    expect(renderToStaticMarkup(await RootLayout({ children: null }))).not.toContain("/admin/catalog");
+    expect(renderToStaticMarkup(await RootLayout({ children: null }))).not.toContain('href="/admin');
     getCurrentUser.mockResolvedValue(null);
-    expect(renderToStaticMarkup(await RootLayout({ children: null }))).not.toContain("/admin/catalog");
+    expect(renderToStaticMarkup(await RootLayout({ children: null }))).not.toContain('href="/admin');
   });
 });

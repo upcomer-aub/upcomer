@@ -30,7 +30,7 @@ export function FileMetadataFields({ category, courses, terms, file = {} }: {
       </select>
     </label>
     <label>Year (optional)
-      <input name="year" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="2025" defaultValue={file.year ?? ""} />
+      <input name="year" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="e.g. 2024" defaultValue={file.year ?? ""} />
     </label>
     <label>Term (optional)
       <select name="termId" defaultValue={file.termId ?? ""}>

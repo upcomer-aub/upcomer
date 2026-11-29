@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getConsolidatedExam } from "@/lib/consolidated-exam";
 import { db } from "@/lib/db";
 import { recordLearningEvents } from "@/lib/learning-evidence";
 import { resetRateLimits } from "@/lib/rate-limit";
@@ -69,6 +70,28 @@ describe("what to study next (US-30)", () => {
     });
     expect(result.recommended!.priority).toBeCloseTo(0.8, 10);
     expect(result.ranked.map(topic => topic.topicKey)).toEqual(["tcp", "dns", "routing"]);
+  });
+
+  // Fix list U1: a published paper with no questions (not read yet, or every question excluded) counts nowhere, so Study
+  // next's "Y papers" is the Upcomer Exam's Y.
+  it("does not count a published exam paper without questions, as the Upcomer Exam does not", async () => {
+    const empty = await db.courseFile.create({
+      data: { id: `${courseA}-empty`, courseId: courseA, title: "Exam without questions", year: 2030, topic: "TCP", examType: "FINAL", category: "EXAM", originalFileName: "exam.pdf", storageKey: "exam.pdf", mimeType: "application/pdf" },
+    });
+    const excluded = await db.courseFile.create({
+      data: {
+        id: `${courseA}-excluded`, courseId: courseA, title: "Exam with excluded questions", year: 2031, topic: "Routing", examType: "FINAL", category: "EXAM",
+        originalFileName: "exam.pdf", storageKey: "exam.pdf", mimeType: "application/pdf",
+        questions: { create: [{ number: 1, text: `Excluded question of ${stamp}.`, excludedFromBank: true }] },
+      },
+    });
+    try {
+      const result = await getStudyNext(students[1], courseA);
+      expect(result.recommended).toMatchObject({ topicKey: "tcp", paperCount: 2, totalPapers: 5 });
+      expect((await getConsolidatedExam(courseA)).totalPapers).toBe(5);
+    } finally {
+      await db.courseFile.deleteMany({ where: { id: { in: [empty.id, excluded.id] } } });
+    }
   });
 
   it("changes when incorrect practice outcomes are recorded, and back with correct ones", async () => {

@@ -330,7 +330,11 @@ export async function startMockExam(userId: string, mockExamId: string): Promise
 // zero: it locks the exam as timed out if the server agrees the time is up, and is otherwise only a save.
 export type SaveMode = "save" | "submit" | "finish";
 // On a timed exam the result also carries the server's time left, so the countdown can correct itself.
-export type SittingResult = { ok: true; submitted: boolean; timedOut?: true; remainingMs?: number } | { ok: false; error: SittingError };
+// `tooLong`: the positions of answers longer than the limit, which were not saved (the others were).
+// `answeredCount`: how many of the exam's questions have a saved answer after this save (fix list U3), read in the same
+// transaction, so the countdown can show "N of M answers saved." without a reload.
+export type SittingResult = { ok: true; submitted: boolean; timedOut?: true; remainingMs?: number; answeredCount?: number }
+  | { ok: false; error: SittingError; tooLong?: number[]; answeredCount?: number };
 
 class Refused extends Error {
   constructor(readonly reason: SittingError) {
@@ -350,11 +354,12 @@ class Refused extends Error {
 export async function saveMockExam(userId: string, mockExamId: string, answers: Record<string, string>, submit: boolean | SaveMode): Promise<SittingResult> {
   const mode: SaveMode = submit === true ? "submit" : submit === false ? "save" : submit;
   const context = { userId, mockExamId: mockExamId.slice(0, 100), submit: String(mode === "submit") };
-  const cleaned = Object.entries(answers).map(([id, raw]) => [id, cleanAnswer(raw)] as const);
-  if (cleaned.some(([, answer]) => answer.length > MOCK_ANSWER_MAX_LENGTH)) {
-    logError("mock_exam_save_refused", { ...context, reason: "answer_too_long" });
-    return { ok: false, error: "answer_too_long" };
-  }
+  // Fix list U2: an answer over the limit is left out, and only it. The others are saved, so one bad answer never loses
+  // the rest. A submit with such an answer saves the others but does not lock the exam, so it can be shortened; the final
+  // save at zero still ends the exam, because the time is up.
+  const all = Object.entries(answers).map(([id, raw]) => [id, cleanAnswer(raw)] as const);
+  const cleaned = all.filter(([, answer]) => answer.length <= MOCK_ANSWER_MAX_LENGTH);
+  const tooLongIds = all.filter(([, answer]) => answer.length > MOCK_ANSWER_MAX_LENGTH).map(([id]) => id);
   try {
     const outcome = await db.$transaction(async tx => {
       const now = new Date();
@@ -370,9 +375,14 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
         return { late: true as const, lateBySeconds: Math.round((now.getTime() - deadline.getTime()) / 1000) };
       }
       const finishing = mode === "finish" && finishesNow(deadline, now);
+      // Only this exam's questions count; an ID of another exam's question is ignored, as it is for the answers.
+      const tooLong = tooLongIds.length
+        ? (await tx.mockExamQuestion.findMany({ where: { mockExamId, id: { in: tooLongIds } }, select: { position: true }, orderBy: { position: "asc" } })).map(row => row.position)
+        : [];
+      const submitting = mode === "submit" && tooLong.length === 0;
       const claimed = await tx.mockExam.updateMany({
         where: { id: mockExamId, userId, status: MockExamStatus.IN_PROGRESS, ...(deadline && { deadlineAt: { gte: oldestOpenDeadline(now) } }) },
-        data: mode === "submit" ? { status: MockExamStatus.SUBMITTED, submittedAt: now }
+        data: submitting ? { status: MockExamStatus.SUBMITTED, submittedAt: now }
           : finishing ? { status: MockExamStatus.SUBMITTED, submittedAt: deadline, timedOut: true }
           : { updatedAt: now },
       });
@@ -389,8 +399,8 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
           WHERE question."id" = sent.id AND question."mockExamId" = ${mockExamId}
             AND question."answer" IS DISTINCT FROM NULLIF(sent.answer, '')`;
       }
-      const answered = finishing ? await tx.mockExamQuestion.count({ where: { mockExamId, answer: { not: null } } }) : 0;
-      return { late: false as const, finishing, answered, remainingMs: deadline ? timeLeftMs(deadline, now) : undefined };
+      const answered = await tx.mockExamQuestion.count({ where: { mockExamId, answer: { not: null } } });
+      return { late: false as const, finishing, submitting, tooLong, answered, remainingMs: deadline ? timeLeftMs(deadline, now) : undefined };
     }, SAVE_TRANSACTION);
     if (outcome.late) {
       logError("mock_exam_late_save_refused", { userId, mockExamId: context.mockExamId, mode, lateBySeconds: String(outcome.lateBySeconds) });
@@ -398,10 +408,14 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
     }
     if (outcome.finishing) {
       logError("mock_exam_expired", { userId, mockExamId: context.mockExamId, trigger: "final_save", answeredCount: String(outcome.answered) });
-      return { ok: true, submitted: true, timedOut: true, remainingMs: 0 };
+      return { ok: true, submitted: true, timedOut: true, remainingMs: 0, answeredCount: outcome.answered };
     }
-    logError(mode === "submit" ? "mock_exam_submitted" : "mock_exam_saved", context);
-    return { ok: true, submitted: mode === "submit", ...(outcome.remainingMs !== undefined && { remainingMs: mode === "submit" ? 0 : outcome.remainingMs }) };
+    if (outcome.tooLong.length) {
+      logError("mock_exam_save_refused", { ...context, reason: "answer_too_long", refusedCount: String(outcome.tooLong.length) });
+      return { ok: false, error: "answer_too_long", tooLong: outcome.tooLong, answeredCount: outcome.answered };
+    }
+    logError(outcome.submitting ? "mock_exam_submitted" : "mock_exam_saved", context);
+    return { ok: true, submitted: outcome.submitting, answeredCount: outcome.answered, ...(outcome.remainingMs !== undefined && { remainingMs: outcome.submitting ? 0 : outcome.remainingMs }) };
   } catch (error) {
     if (error instanceof Refused) {
       logError("mock_exam_save_refused", { ...context, reason: error.reason });

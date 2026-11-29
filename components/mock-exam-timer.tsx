@@ -5,6 +5,7 @@ import { autosaveMockExamAction } from "@/app/courses/[courseId]/mock-exams/acti
 import {
   AUTOSAVE_INTERVAL_MS, crossedWarning, formatTimeLeft, MOCK_EXAM_GRACE_MS, TIME_UP_UNSAVED_NOTICE, timerLevel,
 } from "@/lib/mock-exam-timing";
+import { sittingMessage, tooLongMessage } from "@/lib/mock-exam-rules";
 import styles from "./mock-exam-sitting.module.css";
 
 // The countdown of a timed mock exam (US-48), inside the sitting form. The server is the only clock: `remainingMs` is the
@@ -18,23 +19,28 @@ import styles from "./mock-exam-sitting.module.css";
 // Without JavaScript nothing here runs: the time left at page load is shown, and the plain form and the server's deadline
 // still work.
 
-type Status = "saved" | "unsaved" | "saving" | "failed" | "signed_out" | "finishing" | "lost";
+type Status = "saved" | "unsaved" | "saving" | "failed" | "signed_out" | "too_long" | "finishing" | "lost";
 const STATUS_TEXT: Record<Status, string> = {
   saved: "All changes saved.",
   unsaved: "Unsaved changes. They are saved every few seconds.",
   saving: "Saving…",
   failed: "Not saved: check your connection. Retrying…",
   signed_out: "Not saved: you are logged out. Log in again in another tab; your answers stay here.",
+  too_long: sittingMessage("answer_too_long"),
   finishing: "Time is up. Submitting your answers…",
   lost: TIME_UP_UNSAVED_NOTICE,
 };
 const TICK_MS = 250;
 const RETRY_MS = 2_000;
 
-export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; examUrl: string }) {
+// Fix list U3: it also shows "N of M answers saved.", updated from every save's reply, since autosave never reloads the page.
+export function MockExamTimer({ remainingMs, examUrl, answered, total }: { remainingMs: number; examUrl: string; answered: number; total: number }) {
   const [left, setLeft] = useState(remainingMs);
+  const [answeredCount, setAnsweredCount] = useState(answered);
   const [status, setStatus] = useState<Status>("saved");
   const [announcement, setAnnouncement] = useState("");
+  // Fix list U2: the positions of answers the server did not save because they were too long.
+  const [tooLong, setTooLong] = useState<number[]>([]);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,11 +76,16 @@ export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; e
       const result = await send("save");
       busy = false;
       if (ended) return;
+      if ("answeredCount" in result && typeof result.answeredCount === "number") setAnsweredCount(result.answeredCount);
       if (result.ok) {
         if (typeof result.remainingMs === "number") resync(result.remainingMs);
         setStatus(dirty ? "unsaved" : "saved");
       } else if (result.error === "time_up" || result.error === "already_submitted") {
         leave();
+      } else if (result.error === "answer_too_long") {
+        // The other answers were saved. Not retried until the student types again.
+        setTooLong(result.tooLong ?? []);
+        setStatus("too_long");
       } else {
         dirty = dirty || sentDirty;
         setStatus(result.error === "signed_out" ? "signed_out" : "failed");
@@ -145,12 +156,13 @@ export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; e
     };
   }, [remainingMs, examUrl]);
 
-  const problem = status === "failed" || status === "signed_out" || status === "lost";
+  const problem = status === "failed" || status === "signed_out" || status === "too_long" || status === "lost";
   return <div className={styles.timer} data-level={timerLevel(left)} ref={root}>
     <p className={styles.clock} role="timer" aria-live="off"><span>Time left</span> <strong data-testid="mock-timer">{formatTimeLeft(left)}</strong></p>
-    <p className={problem ? styles.problem : "muted"} data-testid="mock-save-status" role={problem ? "alert" : undefined}>{STATUS_TEXT[status]}</p>
+    <p className={problem ? styles.problem : "muted"} data-testid="mock-save-status" role={problem ? "alert" : undefined}>{status === "too_long" && tooLong.length ? tooLongMessage(tooLong) : STATUS_TEXT[status]}</p>
     {/* Screen readers hear only the warnings (5 minutes, 1 minute, time is up), never every second. */}
     <p className={styles.hidden} role="status" aria-live="polite" data-testid="mock-timer-announcement">{announcement}</p>
+    <p className="muted" data-answered>{answeredCount} of {total} {total === 1 ? "answer" : "answers"} saved.</p>
     <noscript><p className="muted">The timer doesn&apos;t count down without JavaScript, but the exam still ends on time.</p></noscript>
   </div>;
 }

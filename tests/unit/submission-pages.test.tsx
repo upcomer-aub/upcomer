@@ -47,6 +47,8 @@ describe("submit page", () => {
     expect(html).toContain('<option value="term-fall">Fall</option>');
     expect(html).toContain('name="examType"');
     expect(html).toContain("An admin reviews it before other students can see it.");
+    // Fix list I2: the Year hint does not look like a value already filled in.
+    expect(html).toContain('placeholder="e.g. 2024"');
   });
   it("shows the reason for a refused file and keeps the course and category", async () => {
     const html = renderToStaticMarkup(await SubmitPage({ searchParams: Promise.resolve({ error: "empty_file", courseId: "course-b", category: "MATERIAL" }) }));

@@ -25,30 +25,31 @@ beforeEach(() => {
 
 describe("catalog actions", () => {
   it("adds a course with every ticked professor and returns to the list", async () => {
-    await expect(saveCourseAction(form({ code: "eece 351", name: "Signals", facultyId: "faculty-eng", professorIds: ["prof-a", "prof-b"] })))
+    await expect(saveCourseAction(null, form({ code: "eece 351", name: "Signals", facultyId: "faculty-eng", professorIds: ["prof-a", "prof-b"] })))
       .rejects.toThrow("NEXT_REDIRECT /admin/catalog/courses?saved=1");
     expect(requireAdmin).toHaveBeenCalledWith("/admin/catalog/courses");
     expect(saveCourse).toHaveBeenCalledWith({ id: undefined, code: "eece 351", name: "Signals", facultyId: "faculty-eng", professorIds: ["prof-a", "prof-b"] });
   });
-  it("sends a duplicate course code back to the add form with the code", async () => {
+  // Fix list I1: a refusal stays on the form, so what was typed is kept; nothing typed goes into a URL.
+  it("gives a duplicate course code back to the add form, without leaving it", async () => {
     saveCourse.mockResolvedValue({ ok: false, error: "duplicate_code", value: "EECE350" });
-    await expect(saveCourseAction(form({ code: "eece 350", name: "Again", facultyId: "faculty-eng" })))
-      .rejects.toThrow("NEXT_REDIRECT /admin/catalog/courses?error=duplicate_code&value=EECE350");
+    expect(await saveCourseAction(null, form({ code: "eece 350", name: "Again", facultyId: "faculty-eng" }))).toEqual({ error: "duplicate_code", value: "EECE350" });
+    expect(redirect).not.toHaveBeenCalled();
   });
-  it("sends a failed edit back to the edit page", async () => {
+  it("gives a failed edit back to the edit form", async () => {
     saveFaculty.mockResolvedValue({ ok: false, error: "invalid_fields" });
-    await expect(saveFacultyAction(form({ id: "faculty-eng", code: "", name: "Engineering" })))
-      .rejects.toThrow("NEXT_REDIRECT /admin/catalog/faculties/faculty-eng?error=invalid_fields");
+    expect(await saveFacultyAction(null, form({ id: "faculty-eng", code: "", name: "Engineering" }))).toEqual({ error: "invalid_fields" });
     expect(saveFaculty).toHaveBeenCalledWith({ id: "faculty-eng", code: "", name: "Engineering" });
+    expect(redirect).not.toHaveBeenCalled();
   });
   it("sends an edit of a deleted entry back to the list", async () => {
     saveTerm.mockResolvedValue({ ok: false, error: "not_found" });
-    await expect(saveTermAction(form({ id: "ghost", name: "Fall" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/terms?error=not_found");
+    await expect(saveTermAction(null, form({ id: "ghost", name: "Fall" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/terms?error=not_found");
   });
   it("saves professors and terms", async () => {
-    await expect(saveProfessorAction(form({ id: "prof-a", name: "Professor A" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/professors?saved=1");
+    await expect(saveProfessorAction(null, form({ id: "prof-a", name: "Professor A" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/professors?saved=1");
     expect(saveProfessor).toHaveBeenCalledWith({ id: "prof-a", name: "Professor A" });
-    await expect(saveTermAction(form({ name: "Winter" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/terms?saved=1");
+    await expect(saveTermAction(null, form({ name: "Winter" }))).rejects.toThrow("NEXT_REDIRECT /admin/catalog/terms?saved=1");
     expect(saveTerm).toHaveBeenCalledWith({ id: undefined, name: "Winter" });
   });
 });
@@ -62,13 +63,13 @@ describe("catalog action access", () => {
   ] as const;
   it.each(actions)("refuses a student before saving anything (%#)", async (action, save, route) => {
     requireAdmin.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
-    await expect(action(form({ code: "EECE999", name: "Sneaky", facultyId: "faculty-eng" }))).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(action(null, form({ code: "EECE999", name: "Sneaky", facultyId: "faculty-eng" }))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(requireAdmin).toHaveBeenCalledWith(route);
     expect(save).not.toHaveBeenCalled();
   });
   it.each(actions)("sends a visitor to log in before saving anything (%#)", async (action, save, route) => {
     requireAdmin.mockRejectedValue(new Error(`NEXT_REDIRECT /login?next=${encodeURIComponent(route)}`));
-    await expect(action(form({ name: "Sneaky" }))).rejects.toThrow("NEXT_REDIRECT /login");
+    await expect(action(null, form({ name: "Sneaky" }))).rejects.toThrow("NEXT_REDIRECT /login");
     expect(save).not.toHaveBeenCalled();
   });
 });

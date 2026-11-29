@@ -1,6 +1,5 @@
-import { FileCategory } from "@prisma/client";
 import { db } from "@/lib/db";
-import { PUBLISHED_FILES } from "@/lib/file-visibility";
+import { COUNTED_EXAM_PAPERS } from "@/lib/file-visibility";
 import { isLowConfidence, tierFor, type LikelihoodTier } from "@/lib/likelihood-tiers";
 import { logError } from "@/lib/logger";
 import { sourceQuestionOf } from "@/lib/mock-exam-rules";
@@ -78,7 +77,7 @@ export async function getConsolidatedExam(courseId: string): Promise<Consolidate
   const [bank, coursePapers] = await Promise.all([
     getQuestionBank(courseId),
     // Only published papers count (US-13): a pending or rejected submission never changes X or Y.
-    db.courseFile.findMany({ where: { courseId, category: FileCategory.EXAM, ...PUBLISHED_FILES, questions: { some: { excludedFromBank: false } } }, select: { id: true } }).catch(error => {
+    db.courseFile.findMany({ where: { courseId, ...COUNTED_EXAM_PAPERS }, select: { id: true } }).catch(error => {
       logError("question_bank_retrieval_failed", { courseId, source: "consolidated_exam", errorType: errorType(error) });
       throw error;
     }),

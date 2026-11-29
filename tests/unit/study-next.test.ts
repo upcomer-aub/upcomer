@@ -167,11 +167,12 @@ describe("getStudyNext", () => {
     learningTopic.findMany.mockReset().mockResolvedValue([row("tcp", 0), row("secret routing", 1, 1)]);
   });
 
-  it("reads this student's profile in this course and all the course's published exam papers", async () => {
+  it("reads this student's profile in this course and all the course's counted exam papers", async () => {
     const result = await getStudyNext("student-1", "course-a");
     expect(learningTopic.findMany.mock.calls[0][0].where).toEqual({ userId: "student-1", courseId: "course-a" });
-    // No topic filter: papers without a topic count towards the total.
-    expect(courseFile.findMany.mock.calls[0][0].where).toEqual({ courseId: "course-a", category: "EXAM", status: "PUBLISHED" });
+    // No topic filter: papers without a topic count towards the total. Only papers with questions in the bank count, as in
+    // the Upcomer Exam (fix list U1).
+    expect(courseFile.findMany.mock.calls[0][0].where).toEqual({ courseId: "course-a", category: "EXAM", status: "PUBLISHED", questions: { some: { excludedFromBank: false } } });
     // Secret Routing 1/5 × 3 = 0.6 against TCP 2/5 × 1 = 0.4.
     expect(result.recommended).toMatchObject({ topicKey: "secret routing", paperCount: 1, totalPapers: 5 });
     expect(result.ranked[1]).toMatchObject({ topicKey: "tcp", topic: "Tcp", paperCount: 2, totalPapers: 5 });

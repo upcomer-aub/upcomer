@@ -1,6 +1,5 @@
-import { FileCategory } from "@prisma/client";
 import { db } from "@/lib/db";
-import { PUBLISHED_FILES } from "@/lib/file-visibility";
+import { COUNTED_EXAM_PAPERS } from "@/lib/file-visibility";
 import { getLearningProfile, topicKey, type LearningProfile } from "@/lib/learning-profile";
 import { logError } from "@/lib/logger";
 import { getCoveredTopics } from "@/lib/topic-covered";
@@ -28,10 +27,11 @@ export class TopicReadFailed extends Error {
 const errorType = (error: unknown) => (error instanceof Error ? error.name : "Unknown");
 
 // The course's topics by topic key: each named as its newest published exam paper writes it (like the confidence page),
-// with the number of published exam papers that carry it, which is the topic's exam frequency.
+// with the number of published exam papers that carry it, which is the topic's exam frequency. A paper counts only if it
+// has questions in the bank (COUNTED_EXAM_PAPERS, fix list U1), as in the Upcomer Exam, so "Y papers" is the same number.
 async function getCourseTopicCounts(courseId: string): Promise<Pick<TopicInputs, "courseTopics" | "totalPapers">> {
   const papers = await db.courseFile.findMany({
-    where: { courseId, category: FileCategory.EXAM, ...PUBLISHED_FILES },
+    where: { courseId, ...COUNTED_EXAM_PAPERS },
     select: { topic: true },
     orderBy: [{ year: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
   });

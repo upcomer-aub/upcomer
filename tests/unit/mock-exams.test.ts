@@ -49,6 +49,8 @@ beforeEach(() => {
   db.tx.$queryRaw.mockResolvedValue([]);
   db.tx.mockExam.findFirst.mockResolvedValue(untimed);
   db.tx.mockExam.updateMany.mockResolvedValue({ count: 1 });
+  // The saved-answer count (fix list U3) is unset unless a test sets it.
+  db.tx.mockExamQuestion.count.mockReset();
 });
 const untimed = { status: "IN_PROGRESS", timeLimitMinutes: null, startedAt: null, deadlineAt: null, timedOut: false };
 
@@ -250,6 +252,16 @@ describe("saveMockExam (the sitting flow)", () => {
     expect(db.tx.mockExam.findFirst.mock.calls[0][0].where).toEqual({ id: "mock-1", userId: "user-2" });
   });
 
+  it("says how many answers are saved after the save, read in the same transaction (fix list U3)", async () => {
+    db.tx.mockExamQuestion.count.mockResolvedValue(2);
+    expect(await saveMockExam("user-1", "mock-1", { q1: "a", q2: "b" }, "save")).toEqual({ ok: true, submitted: false, answeredCount: 2 });
+    expect(db.tx.mockExamQuestion.count.mock.calls[0][0]).toEqual({ where: { mockExamId: "mock-1", answer: { not: null } } });
+    // It follows the write: the count is read after the answers are written.
+    expect(db.tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(db.tx.mockExamQuestion.count.mock.invocationCallOrder[0]);
+    db.tx.mockExamQuestion.findMany.mockResolvedValue([{ position: 2 }]);
+    expect(await saveMockExam("user-1", "mock-1", { q1: "a", q2: "x".repeat(5001) }, "save")).toEqual({ ok: false, error: "answer_too_long", tooLong: [2], answeredCount: 2 });
+  });
+
   // Fix list U2: one answer over the limit must not lose the others.
   describe("an answer that is too long (fix list U2)", () => {
     const answers = { q1: "kept", q2: "x".repeat(5001), q3: "also kept" };
@@ -433,7 +445,7 @@ describe("timed mock exams (US-48)", () => {
     it("saves the answers and submits the exam as timed out, at the deadline", async () => {
       clock(-1_000);
       db.tx.mockExamQuestion.count.mockResolvedValue(3);
-      expect(await saveMockExam("user-1", "mock-1", { q1: "Secret last words" }, "finish")).toEqual({ ok: true, submitted: true, timedOut: true, remainingMs: 0 });
+      expect(await saveMockExam("user-1", "mock-1", { q1: "Secret last words" }, "finish")).toEqual({ ok: true, submitted: true, timedOut: true, remainingMs: 0, answeredCount: 3 });
       expect(db.tx.mockExam.updateMany.mock.calls[0][0].data).toEqual({ status: "SUBMITTED", submittedAt: deadline, timedOut: true });
       expect(db.tx.$executeRaw).toHaveBeenCalledTimes(1);
       expect(logged("mock_exam_expired")).toEqual([{ userId: "user-1", mockExamId: "mock-1", trigger: "final_save", answeredCount: "3" }]);

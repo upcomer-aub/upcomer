@@ -41,16 +41,19 @@ export async function startMockExamAction(formData: FormData) {
   redirect(result.ok ? route : `${route}?${new URLSearchParams({ error: result.error })}`);
 }
 
-export type AutosaveResult = { ok: true; remainingMs?: number; timedOut: boolean } | { ok: false; error: SittingError | "signed_out"; tooLong?: number[] };
+export type AutosaveResult = { ok: true; remainingMs?: number; timedOut: boolean; answeredCount?: number }
+  | { ok: false; error: SittingError | "signed_out"; tooLong?: number[]; answeredCount?: number };
 
 // The countdown's saves (US-48): every few seconds, and the final one at zero (`intent=finish`). It answers instead of
-// redirecting, so the page and what is typed stay as they are, and it returns only the server's time left: never a
-// question or an answer. A student whose session ended is told so; they are not sent away from their typed answers.
+// redirecting, so the page and what is typed stay as they are, and it returns only the server's time left and how many
+// answers are saved (fix list U3): never a question or an answer. A student whose session ended is told so; they are not sent away from their typed answers.
 export async function autosaveMockExamAction(formData: FormData): Promise<AutosaveResult> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "signed_out" };
   const result = await saveMockExam(user.id, field(formData, "mockExamId"), answersOf(formData), field(formData, "intent") === "finish" ? "finish" : "save");
-  return result.ok ? { ok: true, remainingMs: result.remainingMs, timedOut: result.timedOut === true } : { ok: false, error: result.error, ...(result.tooLong && { tooLong: result.tooLong }) };
+  const count = typeof result.answeredCount === "number" ? { answeredCount: result.answeredCount } : {};
+  return result.ok ? { ok: true, remainingMs: result.remainingMs, timedOut: result.timedOut === true, ...count }
+    : { ok: false, error: result.error, ...(result.tooLong && { tooLong: result.tooLong }), ...count };
 }
 
 // "Save progress" and "Submit exam" are two buttons of one form; the clicked one's value arrives as `intent`.

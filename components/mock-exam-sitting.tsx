@@ -27,8 +27,10 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
   return <form action={saveMockExamAction}>
     <input type="hidden" name="courseId" value={exam.courseId} />
     <input type="hidden" name="mockExamId" value={exam.id} />
-    {!submitted && exam.remainingMs !== null && <MockExamTimer remainingMs={exam.remainingMs} examUrl={`/courses/${exam.courseId}/mock-exams/${exam.id}`} />}
-    <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>
+    {/* A timed exam's countdown shows the count itself and updates it after each autosave (fix list U3). */}
+    {!submitted && exam.remainingMs !== null
+      ? <MockExamTimer remainingMs={exam.remainingMs} examUrl={`/courses/${exam.courseId}/mock-exams/${exam.id}`} answered={answered} total={exam.questions.length} />
+      : <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>}
     <ol className="list question-list">{exam.questions.map(question => <li className={`card ${styles.question}`} key={question.id} data-kind={question.paperCount === 0 ? "generated" : "past-paper"}>
       <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""}</span>
       <p className={styles.text}>{question.text}</p>

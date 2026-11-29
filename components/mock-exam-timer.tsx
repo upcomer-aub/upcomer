@@ -33,8 +33,10 @@ const STATUS_TEXT: Record<Status, string> = {
 const TICK_MS = 250;
 const RETRY_MS = 2_000;
 
-export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; examUrl: string }) {
+// Fix list U3: it also shows "N of M answers saved.", updated from every save's reply, since autosave never reloads the page.
+export function MockExamTimer({ remainingMs, examUrl, answered, total }: { remainingMs: number; examUrl: string; answered: number; total: number }) {
   const [left, setLeft] = useState(remainingMs);
+  const [answeredCount, setAnsweredCount] = useState(answered);
   const [status, setStatus] = useState<Status>("saved");
   const [announcement, setAnnouncement] = useState("");
   // Fix list U2: the positions of answers the server did not save because they were too long.
@@ -74,6 +76,7 @@ export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; e
       const result = await send("save");
       busy = false;
       if (ended) return;
+      if ("answeredCount" in result && typeof result.answeredCount === "number") setAnsweredCount(result.answeredCount);
       if (result.ok) {
         if (typeof result.remainingMs === "number") resync(result.remainingMs);
         setStatus(dirty ? "unsaved" : "saved");
@@ -159,6 +162,7 @@ export function MockExamTimer({ remainingMs, examUrl }: { remainingMs: number; e
     <p className={problem ? styles.problem : "muted"} data-testid="mock-save-status" role={problem ? "alert" : undefined}>{status === "too_long" && tooLong.length ? tooLongMessage(tooLong) : STATUS_TEXT[status]}</p>
     {/* Screen readers hear only the warnings (5 minutes, 1 minute, time is up), never every second. */}
     <p className={styles.hidden} role="status" aria-live="polite" data-testid="mock-timer-announcement">{announcement}</p>
+    <p className="muted" data-answered>{answeredCount} of {total} {total === 1 ? "answer" : "answers"} saved.</p>
     <noscript><p className="muted">The timer doesn&apos;t count down without JavaScript, but the exam still ends on time.</p></noscript>
   </div>;
 }

@@ -280,6 +280,13 @@ describe("the mock exam sitting page (US-45)", () => {
       expect(html).toContain('<button class="button" type="submit" value="submit" name="intent">Submit exam</button>');
       expect(html).toContain("Explain the handshake.");
     });
+    it("shows the saved-answer count once, inside the countdown, so autosave can update it (fix list U3)", async () => {
+      mocks.getMockExam.mockResolvedValue(exam(running));
+      const html = await examPage();
+      expect(html.match(/answers saved\./g)).toHaveLength(1);
+      const timer = html.slice(html.indexOf('role="timer"'), html.indexOf("Question 1 · TCP"));
+      expect(timer).toMatch(/<p class="muted" data-answered="[^"]*">1 of 2 answers saved\.<\/p>/);
+    });
     it("styles the countdown as a warning at five minutes and as urgent at one", async () => {
       mocks.getMockExam.mockResolvedValue(exam({ ...running, remainingMs: 299_000 }));
       expect(await examPage()).toMatch(/data-level="warning"[\s\S]*4:59/);
@@ -416,8 +423,12 @@ describe("the mock exam actions (US-45)", () => {
     await expect(saveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", "answer_mq-1": "secret text", intent: "submit" })))
       .rejects.toThrow("NEXT_REDIRECT /courses/course-a/mock-exams/mock-1?error=answer_too_long&q=2%2C4");
     expect(mocks.redirect.mock.calls.at(-1)?.[0]).not.toContain("secret");
-    mocks.saveMockExam.mockResolvedValue({ ok: false, error: "answer_too_long", tooLong: [3] });
-    expect(await autosaveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", intent: "save" }))).toEqual({ ok: false, error: "answer_too_long", tooLong: [3] });
+    mocks.saveMockExam.mockResolvedValue({ ok: false, error: "answer_too_long", tooLong: [3], answeredCount: 1 });
+    expect(await autosaveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", intent: "save" }))).toEqual({ ok: false, error: "answer_too_long", tooLong: [3], answeredCount: 1 });
+  });
+  it("gives the countdown the number of saved answers after an autosave (fix list U3)", async () => {
+    mocks.saveMockExam.mockResolvedValue({ ok: true, submitted: false, remainingMs: 61_000, answeredCount: 2 });
+    expect(await autosaveMockExamAction(form({ courseId: "course-a", mockExamId: "mock-1", intent: "save" }))).toEqual({ ok: true, remainingMs: 61_000, timedOut: false, answeredCount: 2 });
   });
   it("comes back with the refusal's code", async () => {
     mocks.saveMockExam.mockResolvedValue({ ok: false, error: "already_submitted" });

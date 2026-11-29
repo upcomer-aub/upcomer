@@ -331,7 +331,10 @@ export async function startMockExam(userId: string, mockExamId: string): Promise
 export type SaveMode = "save" | "submit" | "finish";
 // On a timed exam the result also carries the server's time left, so the countdown can correct itself.
 // `tooLong`: the positions of answers longer than the limit, which were not saved (the others were).
-export type SittingResult = { ok: true; submitted: boolean; timedOut?: true; remainingMs?: number } | { ok: false; error: SittingError; tooLong?: number[] };
+// `answeredCount`: how many of the exam's questions have a saved answer after this save (fix list U3), read in the same
+// transaction, so the countdown can show "N of M answers saved." without a reload.
+export type SittingResult = { ok: true; submitted: boolean; timedOut?: true; remainingMs?: number; answeredCount?: number }
+  | { ok: false; error: SittingError; tooLong?: number[]; answeredCount?: number };
 
 class Refused extends Error {
   constructor(readonly reason: SittingError) {
@@ -396,7 +399,7 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
           WHERE question."id" = sent.id AND question."mockExamId" = ${mockExamId}
             AND question."answer" IS DISTINCT FROM NULLIF(sent.answer, '')`;
       }
-      const answered = finishing ? await tx.mockExamQuestion.count({ where: { mockExamId, answer: { not: null } } }) : 0;
+      const answered = await tx.mockExamQuestion.count({ where: { mockExamId, answer: { not: null } } });
       return { late: false as const, finishing, submitting, tooLong, answered, remainingMs: deadline ? timeLeftMs(deadline, now) : undefined };
     }, SAVE_TRANSACTION);
     if (outcome.late) {
@@ -405,14 +408,14 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
     }
     if (outcome.finishing) {
       logError("mock_exam_expired", { userId, mockExamId: context.mockExamId, trigger: "final_save", answeredCount: String(outcome.answered) });
-      return { ok: true, submitted: true, timedOut: true, remainingMs: 0 };
+      return { ok: true, submitted: true, timedOut: true, remainingMs: 0, answeredCount: outcome.answered };
     }
     if (outcome.tooLong.length) {
       logError("mock_exam_save_refused", { ...context, reason: "answer_too_long", refusedCount: String(outcome.tooLong.length) });
-      return { ok: false, error: "answer_too_long", tooLong: outcome.tooLong };
+      return { ok: false, error: "answer_too_long", tooLong: outcome.tooLong, answeredCount: outcome.answered };
     }
     logError(outcome.submitting ? "mock_exam_submitted" : "mock_exam_saved", context);
-    return { ok: true, submitted: outcome.submitting, ...(outcome.remainingMs !== undefined && { remainingMs: outcome.submitting ? 0 : outcome.remainingMs }) };
+    return { ok: true, submitted: outcome.submitting, answeredCount: outcome.answered, ...(outcome.remainingMs !== undefined && { remainingMs: outcome.submitting ? 0 : outcome.remainingMs }) };
   } catch (error) {
     if (error instanceof Refused) {
       logError("mock_exam_save_refused", { ...context, reason: error.reason });

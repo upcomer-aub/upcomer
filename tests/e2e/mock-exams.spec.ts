@@ -395,10 +395,12 @@ test("a timed exam: no question before Start, a countdown, autosave, a refresh k
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Answers autosave without pressing anything.
+  // Answers autosave without pressing anything, and the count follows without a reload (fix list U3).
+  await expect(page.getByText("0 of 3 answers saved.")).toBeVisible();
   await answer(page, 1).fill("My first timed answer");
   await expect(saveStatus).toHaveText("Unsaved changes. They are saved every few seconds.");
   await expect(saveStatus).toHaveText("All changes saved.", { timeout: 25_000 });
+  await expect(page.getByText("1 of 3 answers saved.")).toBeVisible();
   const savedAnswers = () => db.mockExamQuestion.findMany({ where: { mockExamId: id }, orderBy: { position: "asc" }, select: { answer: true } }).then(rows => rows.map(row => row.answer));
   expect(await savedAnswers()).toEqual(["My first timed answer", null, null]);
 

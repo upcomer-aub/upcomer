@@ -71,7 +71,11 @@ const markingInFlight = new Map<string, Promise<MarkResult>>();
 export async function markMockExam(userId: string, mockExamId: string): Promise<MarkResult> {
   const key = JSON.stringify([userId, mockExamId]);
   const running = markingInFlight.get(key);
-  if (running) return running;
+  if (running) {
+    const result = await running;
+    if (!result.ok) return result;
+    return { ok: true, marked: false, counts: emptyCounts(), eventsRecorded: 0, eventsSkipped: 0 };
+  }
   const pending = markSubmittedExam(userId, mockExamId);
   markingInFlight.set(key, pending);
   try { return await pending; } finally { markingInFlight.delete(key); }

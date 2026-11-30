@@ -1,21 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { tx, questionReport, transaction, requireUser, redirect } = vi.hoisted(() => {
+const { tx, questionReport, transaction, requireUser, requireAdmin, redirect } = vi.hoisted(() => {
   const questionReport = { findMany: vi.fn(), updateMany: vi.fn() };
   return {
     questionReport,
     tx: { $executeRaw: vi.fn(), questionGroup: { findFirst: vi.fn() }, questionReport: { findFirst: vi.fn(), create: vi.fn() } },
     transaction: vi.fn(),
     requireUser: vi.fn(),
+    requireAdmin: vi.fn(),
     redirect: vi.fn((location: string) => { throw new Error(`NEXT_REDIRECT ${location}`); }),
   };
 });
 vi.mock("@/lib/db", () => ({ db: { $transaction: transaction, questionReport } }));
-vi.mock("@/lib/auth", () => ({ requireUser }));
+vi.mock("@/lib/auth", () => ({ requireUser, requireAdmin }));
 vi.mock("next/navigation", () => ({ redirect }));
 import { reportQuestionAction } from "@/lib/question-report-actions";
 import { MAX_REPORT_NOTE_LENGTH, reportMessage } from "@/lib/question-report-rules";
-import { closeQuestionReports, getReportQueue, REPORT_QUEUE_PAGE_SIZE, reportLimit, reportQuestion } from "@/lib/question-reports";
+import { closeQuestionReportsAction } from "@/lib/question-report-admin-actions";
+import { closeQuestionReports, closeReportGroup, getReportQueue, REPORT_QUEUE_PAGE_SIZE, reportLimit, reportQuestion } from "@/lib/question-reports";
 import { resetRateLimits } from "@/lib/rate-limit";
 
 let errors: ReturnType<typeof vi.spyOn>;
@@ -43,6 +45,7 @@ beforeEach(() => {
   questionReport.findMany.mockReset().mockResolvedValue([]);
   questionReport.updateMany.mockReset().mockResolvedValue({ count: 2 });
   requireUser.mockReset().mockResolvedValue({ id: "student-1", role: "STUDENT" });
+  requireAdmin.mockReset().mockResolvedValue({ id: "admin-1", role: "ADMIN" });
   redirect.mockClear();
 });
 
@@ -142,7 +145,7 @@ describe("getReportQueue", () => {
   const course = { id: "course-a", code: "EECE350", name: "Computer Networks" };
   const row = (id: string, groupId: string | null, minute: number, reason = "WRONG_GROUPING", note: string | null = null) => ({
     id, groupId, questionText: `Snapshot ${id}`, reason, note, createdAt: new Date(`2026-10-24T08:${String(minute).padStart(2, "0")}:00Z`), course,
-    group: groupId ? { id: groupId, text: `Current ${groupId}`, rank: 2, paperCount: 3 } : null,
+    group: groupId ? { id: groupId, text: `Current ${groupId}`, rank: 2, paperCount: 3, questions: groupId === "group-2" ? [] : [{ id: `q-${groupId}` }] } : null,
   });
 
   it("shows the open reports of one question as one item, oldest first, with reason counts", async () => {
@@ -156,6 +159,8 @@ describe("getReportQueue", () => {
       ["group-1", "Current group-1", ["r1", "r3", "r4"]], ["group-2", "Current group-2", ["r2"]],
     ]);
     expect(queue.items[0].reasons).toEqual([{ reason: "WRONG_GROUPING", count: 2 }, { reason: "OTHER", count: 1 }]);
+    // Fix list S1: a question of the group, for "Correct this question"; none for an emptied group.
+    expect(queue.items.map(item => item.questionId)).toEqual(["q-group-1", null]);
     expect(queue.items[0]).toMatchObject({ rank: 2, paperCount: 3, firstReportedAt: new Date("2026-10-24T08:00:00Z"), course });
   });
   it("keeps reports whose question was regrouped away as separate items with the text the student saw", async () => {
@@ -187,5 +192,63 @@ describe("closeQuestionReports (for US-75)", () => {
     expect(questionReport.updateMany).toHaveBeenLastCalledWith({
       where: { id: { in: ["r1"] }, status: "OPEN" }, data: { status: "DISMISSED", closedAt: expect.any(Date), closedById: "admin-1" },
     });
+  });
+});
+
+describe("closeReportGroup (fix list S1)", () => {
+  it("resolves every open report of a question and logs IDs and counts only", async () => {
+    expect(await closeReportGroup("admin-1", { decision: "resolve", groupId: " group-1 " })).toEqual({ ok: true, decision: "resolve", closed: 2 });
+    expect(questionReport.updateMany).toHaveBeenCalledWith({
+      where: { groupId: "group-1", status: "OPEN" }, data: { status: "RESOLVED", closedAt: expect.any(Date), closedById: "admin-1" },
+    });
+    expect(logged()).toEqual([expect.objectContaining({
+      event: "question_reports_closed", level: "info", adminId: "admin-1", groupId: "group-1", status: "RESOLVED", closedCount: "2",
+    })]);
+  });
+  it("dismisses a regrouped question's reports by their IDs, without duplicates", async () => {
+    questionReport.updateMany.mockResolvedValue({ count: 1 });
+    expect(await closeReportGroup("admin-1", { decision: "dismiss", reportIds: ["r9", "r9", " "] })).toEqual({ ok: true, decision: "dismiss", closed: 1 });
+    expect(questionReport.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["r9"] }, status: "OPEN" }, data: expect.objectContaining({ status: "DISMISSED" }) }));
+    expect(logged()).toEqual([expect.objectContaining({ event: "question_reports_closed", reportCount: "1", status: "DISMISSED" })]);
+  });
+  it.each(["", "RESOLVED", "delete", "toString", "__proto__"])("refuses the decision %j before touching the database", async decision => {
+    expect(await closeReportGroup("admin-1", { decision, groupId: "group-1" })).toEqual({ ok: false, error: "invalid_decision" });
+    expect(questionReport.updateMany).not.toHaveBeenCalled();
+  });
+  it("refuses no target, or too many report IDs, before touching the database", async () => {
+    expect(await closeReportGroup("admin-1", { decision: "resolve" })).toEqual({ ok: false, error: "not_found" });
+    expect(await closeReportGroup("admin-1", { decision: "resolve", groupId: " ", reportIds: [] })).toEqual({ ok: false, error: "not_found" });
+    const many = Array.from({ length: 201 }, (_, index) => `r${index}`);
+    expect(await closeReportGroup("admin-1", { decision: "resolve", reportIds: many })).toEqual({ ok: false, error: "not_found" });
+    expect(questionReport.updateMany).not.toHaveBeenCalled();
+  });
+  it("says not_found when nothing was open any more, and logs nothing as closed", async () => {
+    questionReport.updateMany.mockResolvedValue({ count: 0 });
+    expect(await closeReportGroup("admin-1", { decision: "resolve", groupId: "group-1" })).toEqual({ ok: false, error: "not_found" });
+    expect(logged()).toEqual([]);
+  });
+  it("logs a database failure with its type", async () => {
+    questionReport.updateMany.mockRejectedValue(Object.assign(new Error("down"), { name: "PrismaClientKnownRequestError" }));
+    expect(await closeReportGroup("admin-1", { decision: "dismiss", groupId: "group-1" })).toEqual({ ok: false, error: "unexpected" });
+    expect(logged()).toEqual([expect.objectContaining({ event: "question_reports_close_failed", level: "error", errorType: "PrismaClientKnownRequestError" })]);
+  });
+});
+
+describe("closeQuestionReportsAction (fix list S1)", () => {
+  it("checks the admin before closing anything", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    await expect(closeQuestionReportsAction(form({ decision: "resolve", groupId: "group-1" }))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/reports");
+    expect(questionReport.updateMany).not.toHaveBeenCalled();
+  });
+  it("comes back to the same queue page with the outcome", async () => {
+    expect(await redirectedTo(closeQuestionReportsAction(form({ decision: "resolve", groupId: "group-1", page: "2" })))).toBe("/admin/reports?page=2&resolved=1");
+    expect(await redirectedTo(closeQuestionReportsAction(form({ decision: "dismiss", groupId: "group-1" })))).toBe("/admin/reports?dismissed=1");
+    expect(await redirectedTo(closeQuestionReportsAction(form({ decision: "nope", groupId: "group-1", page: "x" })))).toBe("/admin/reports?error=invalid_decision");
+    const data = form({ decision: "dismiss" });
+    data.append("reportId", "r1");
+    data.append("reportId", "r2");
+    await redirectedTo(closeQuestionReportsAction(data));
+    expect(questionReport.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: { in: ["r1", "r2"] }, status: "OPEN" } }));
   });
 });

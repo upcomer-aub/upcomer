@@ -125,3 +125,27 @@ test("the report reaches the admin queue with its question and course, joined by
   await expect(item).toContainText(note);
   await expect(item.getByRole("link", { name: `Open the ${code} Upcomer Exam` })).toHaveAttribute("href", exam);
 });
+
+test("an admin resolves the reports: they leave the queue, and the student can report the question again (fix list S1)", async ({ page, browser }) => {
+  await logInAsAdmin(page);
+  await page.goto("/admin/reports");
+  const item = page.locator("ol[aria-label='Reported questions'] > li").filter({ hasText: code });
+  await expect(item).toHaveCount(1);
+  await expect(item.getByRole("link", { name: "Correct this question" })).toHaveAttribute("href", new RegExp(`^/admin/questions/${courseId}/[^/]+$`));
+  await item.getByRole("button", { name: `Resolve the reports of the ${code} rank 1 question` }).click();
+  await expect(page).toHaveURL(/\/admin\/reports\?resolved=1$/);
+  await expect(page.getByText("The reports were resolved and left the queue.")).toBeVisible();
+  await expect(page.locator("ol[aria-label='Reported questions'] > li").filter({ hasText: code })).toHaveCount(0);
+  const stored = await db.questionReport.findMany({ where: { courseId }, select: { status: true } });
+  expect(stored.map(row => row.status)).toEqual(["RESOLVED", "RESOLVED"]);
+
+  const student = await browser.newPage();
+  await logIn(student, students.a.email);
+  await student.goto(exam);
+  await report(student, 1, /The text is wrong/);
+  await expect(student.locator("#question-1").getByRole("status")).toContainText("Thanks, your report was sent.");
+  // A student never reaches the admin queue.
+  await student.goto("/admin/reports");
+  await expect(student.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await student.close();
+});

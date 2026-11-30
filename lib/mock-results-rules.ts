@@ -1,4 +1,5 @@
 import { creditOf, type MarkOutcomeName } from "@/lib/mock-marking-rules";
+import type { QuestionPreview } from "@/lib/question-preview";
 
 // The results report of a marked mock exam (US-50). Pure: built only from the stored marking of each question (US-49), so
 // the score and the topic breakdown always match the actual answers and their missed key points.
@@ -12,6 +13,7 @@ export type ResultQuestion = {
   outcome: MarkOutcomeName | null; matchedPoints: string[]; missedPoints: string[]; feedback: string | null;
   aiExplanation?: string;
   aiFeedbackEligible?: boolean;
+  sourcePreview?: QuestionPreview;
 };
 
 export type OutcomeCounts = Record<MarkOutcomeName, number>;

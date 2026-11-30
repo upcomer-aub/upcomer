@@ -1,4 +1,5 @@
 import { cleanExtractedQuestion, isExamBoilerplate, isInstructionHeading, isUsableQuestion } from "@/lib/question-content";
+import type { PdfQuestionRegion } from "@/lib/question-preview";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export type ExtractionReason = "no_text" | "no_questions" | "unreadable_pdf" | "unsupported_type";
@@ -58,42 +59,67 @@ export function questionsFromLines(lines: string[]) {
   return questions;
 }
 
-export async function extractExamQuestions(bytes: Uint8Array) {
+export async function readExamBlocks(bytes: Uint8Array) {
   let task: ReturnType<typeof getDocument> | undefined;
   try {
     task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
     const document = await task.promise;
-    const lines: string[] = [];
+    const blocks: Array<{ id: string; page: number; x: number; y: number; text: string; bounds?: PdfQuestionRegion }> = [];
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
+      const viewport = page.getViewport({ scale: 1 });
       const { items } = await page.getTextContent();
       let line = "";
+      let x = 0;
       let y: number | undefined;
+      let firstY = 0;
+      let bounds: PdfQuestionRegion | undefined;
+      const close = () => {
+        if (line.trim()) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text: line.trim(), bounds });
+        line = "";
+        bounds = undefined;
+      };
       for (const item of items) {
         if (!("str" in item)) continue;
         const itemY = item.transform[5];
-        if (line && y !== undefined && Math.abs(itemY - y) > 2) {
-          lines.push(line.trim());
-          line = "";
+        if (line && y !== undefined && Math.abs(itemY - y) > 2) close();
+        if (!line && item.str) {
+          x = Math.round(item.transform[4]);
+          firstY = Math.round(itemY);
+        }
+        if (item.str.trim() && item.width > 0) {
+          const [a, b, c, d, originX, originY] = item.transform;
+          const along = item.width / (Math.hypot(a, b) || 1);
+          const up = Math.abs(item.height) / (Math.hypot(c, d) || 1);
+          const corners = [[0, 0], [a * along, b * along], [c * up, d * up], [a * along + c * up, b * along + d * up]];
+          const points = corners.map(([dx, dy]) => viewport.convertToViewportPoint(originX + dx, originY + dy));
+          const xs = points.map(point => point[0]);
+          const ys = points.map(point => point[1]);
+          bounds = {
+            page: number,
+            left: Math.min(bounds?.left ?? Infinity, ...xs), top: Math.min(bounds?.top ?? Infinity, ...ys),
+            right: Math.max(bounds?.right ?? -Infinity, ...xs), bottom: Math.max(bounds?.bottom ?? -Infinity, ...ys),
+          };
         }
         if (item.str) line += `${line && !/\s$/.test(line) && !/^\s/.test(item.str) ? " " : ""}${item.str}`;
         y = itemY;
-        if (item.hasEOL && line) {
-          lines.push(line.trim());
-          line = "";
-        }
+        if (item.hasEOL && line) close();
       }
-      if (line) lines.push(line.trim());
+      close();
       page.cleanup();
     }
-    if (!lines.some(line => line.length > 0 && !isPageFurniture(line))) throw new ExtractionError("no_text");
-    const questions = questionsFromLines(lines);
-    if (!questions.length) throw new ExtractionError("no_questions");
-    return questions;
+    if (!blocks.some(block => !isPageFurniture(block.text))) throw new ExtractionError("no_text");
+    return blocks;
   } catch (error) {
     if (error instanceof ExtractionError) throw error;
     throw new ExtractionError("unreadable_pdf");
   } finally {
     await task?.destroy();
   }
+}
+
+export async function extractExamQuestions(bytes: Uint8Array) {
+  const questions = questionsFromLines((await readExamBlocks(bytes)).map(block => block.text));
+  if (!questions.length) throw new ExtractionError("no_questions");
+  return questions;
 }

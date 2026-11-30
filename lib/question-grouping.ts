@@ -292,7 +292,7 @@ export type CorrectedQuestion = SourceQuestion & { pinnedToQuestionId?: string |
 // The group key of a split question. Grouping keys never contain ":" (it is removed as punctuation), so this one is unique.
 export const splitGroupKey = (normalizedText: string, questionId: string) => `${normalizedText} #split:${questionId}`;
 
-export function groupCorrectedQuestions(input: CorrectedQuestion[]): GroupedQuestions[] {
+export function groupCorrectedQuestions(input: CorrectedQuestion[], group = groupQuestions): GroupedQuestions[] {
   const questions = input.filter(isUsableQuestion).map(question => ({ ...question, text: cleanExtractedQuestion(question.text) }));
   const byId = new Map(questions.map(question => [question.id, question]));
   const keyOf = (question: CorrectedQuestion) => normalizeQuestionText(question.text);
@@ -314,7 +314,7 @@ export function groupCorrectedQuestions(input: CorrectedQuestion[]): GroupedQues
   const followsPin = (question: CorrectedQuestion) => !question.splitOut && roots.get(question.id) !== question && Boolean(keyOf(roots.get(question.id)!));
   const split = questions.filter(question => question.splitOut);
   const pinned = questions.filter(followsPin);
-  const groups = groupQuestions(questions.filter(question => !question.splitOut && !followsPin(question)));
+  const groups = group(questions.filter(question => !question.splitOut && !followsPin(question)));
   for (const question of [...split].sort(byPaperThenPosition)) {
     const key = keyOf(question);
     if (key) groups.push({ normalizedText: splitGroupKey(key, question.id), text: cleanQuestionText(question.text), questions: [question], reworded: [] });

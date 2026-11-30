@@ -2,8 +2,10 @@ import { saveMockExamAction, startMockExamAction } from "@/app/courses/[courseId
 import { MockAnswerBox } from "@/components/mock-answer-box";
 import { MockExamTimer } from "@/components/mock-exam-timer";
 import { MockSubmitButton } from "@/components/mock-submit-button";
+import { QuestionPdfPreview } from "@/components/question-pdf-preview";
 import type { MockExamView } from "@/lib/mock-exams";
 import { timeLimitLabel } from "@/lib/mock-exam-timing";
+import { usesMockAiGrading } from "@/lib/mock-ai-grading";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
 import styles from "./mock-exam-sitting.module.css";
 
@@ -28,16 +30,18 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
   return <form action={saveMockExamAction}>
     <input type="hidden" name="courseId" value={exam.courseId} />
     <input type="hidden" name="mockExamId" value={exam.id} />
+    {!submitted && usesMockAiGrading() && <p className="muted">When you submit, written answers with a rubric may be sent to DeepSeek for rubric assessment.</p>}
     {/* A timed exam's countdown shows the count itself and updates it after each autosave (fix list U3). */}
     {!submitted && exam.remainingMs !== null
       ? <MockExamTimer remainingMs={exam.remainingMs} examUrl={`/courses/${exam.courseId}/mock-exams/${exam.id}`} answered={answered} total={exam.questions.length} />
       : <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>}
     <ol className="list question-list">{exam.questions.map(question => <li className={`card ${styles.question}`} key={question.id} data-kind={question.paperCount === 0 ? "generated" : "past-paper"}>
       <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""}</span>
-      <p className={styles.text}>{question.text}</p>
+      {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={styles.text}>{question.text}</p>}
       <p className="muted" data-source>{question.paperCount === 0
         ? `Generated practice question${question.sourcePapers.length ? `, based on ${question.sourcePapers.join(", ")}` : ""}. It did not appear in a past paper.`
         : `Appeared in ${question.paperCount} of ${question.totalPapers} ${question.totalPapers === 1 ? "paper" : "papers"}${question.sourcePapers.length ? `: ${question.sourcePapers.join(", ")}` : ""}`}</p>
+      {!submitted && question.expectsOption && <p className="muted">Enter the option letter. For unlettered choices, use A for the first choice, B for the second, and so on.</p>}
       <MockAnswerBox id={`answer-${question.id}`} name={`answer_${question.id}`} position={question.position} defaultValue={question.answer ?? ""} readOnly={submitted} />
       {/* US-49: the marking against the answer key, once the exam is marked. */}
       {submitted && question.outcome && <div className={styles.marking} data-marking={question.outcome}>

@@ -25,6 +25,16 @@ describe("normalizeText and stem", () => {
 });
 
 describe("markAnswer", () => {
+  it("requires the approved option itself for an exact multiple-choice answer", () => {
+    const parsed = parseAnswerKey({ keyPoints: "Correct option: B", explanation: "" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(markAnswer("Option b.", parsed).outcome).toBe("CORRECT");
+    expect(markAnswer("A or B", parsed).outcome).toBe("INCORRECT");
+    expect(markAnswer("C", parsed).outcome).toBe("INCORRECT");
+    expect(markAnswer("", parsed).outcome).toBe("UNANSWERED");
+    expect(parseAnswerKey({ keyPoints: "Correct option: B\nAnother point", explanation: "" })).toEqual({ ok: false, error: "invalid_option" });
+  });
   it("never guesses: no key means NO_KEY with a message, and no learning event", () => {
     for (const noKey of [null, { keyPoints: [], explanation: "x" }]) {
       const marking = markAnswer("SYN, SYN-ACK, ACK", noKey);

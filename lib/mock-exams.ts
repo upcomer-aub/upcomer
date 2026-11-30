@@ -1,5 +1,5 @@
 import { MockExamDifficulty, MockExamMix, MockExamStatus, Prisma } from "@prisma/client";
-import { getConsolidatedExam } from "@/lib/consolidated-exam";
+import { fullQuestionText, getConsolidatedExam } from "@/lib/consolidated-exam";
 import { db } from "@/lib/db";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { getLearningProfile, questionTopic, type LearningProfile } from "@/lib/learning-profile";
@@ -14,7 +14,9 @@ import { finishesNow, isExpired, oldestOpenDeadline, timeLeftMs } from "@/lib/mo
 import { excludedIds, type AvoidSet } from "@/lib/mock-exam-version-rules";
 import { getGeneratedPracticeQuestions } from "@/lib/practice-generation";
 import { readGeneratedRubric } from "@/lib/generated-rubric-rules";
+import { correctOptionOf } from "@/lib/mock-marking-rules";
 import { courseExams } from "@/lib/question-bank";
+import { questionPreviewFor } from "@/lib/question-preview";
 import { checkRateLimit, limitFromEnv } from "@/lib/rate-limit";
 
 // Configurable mock exams (US-45). A student picks topics, a length, and a difficulty; the exam is drawn from the course's
@@ -264,6 +266,8 @@ export async function getMockExam(userId: string, mockExamId: string, includeAiE
           select: {
             id: true, position: true, topic: true, text: true, paperCount: true, totalPapers: true, sourcePapers: true, answer: true,
             outcome: true, matchedPoints: true, missedPoints: true, feedback: true,
+            generatedRubricSnapshot: true, group: { select: { answerKey: { select: { keyPoints: true } } } },
+            question: { select: { id: true, fileId: true, text: true, sourceRegions: true, textCorrectedAt: true, excludedFromBank: true, file: { select: { status: true } } } },
             ...(includeAiExplanations && { aiExplanations: { where: { promptVersion: MOCK_AI_FEEDBACK_VERSION }, select: { explanation: true } } }),
             // US-51: the past-paper source question, for the walkthrough link once the exam is submitted (null for generated).
             questionId: true,
@@ -274,7 +278,12 @@ export async function getMockExam(userId: string, mockExamId: string, includeAiE
     if (!exam) return null;
     const locked = exam.timeLimitMinutes !== null && exam.startedAt === null && exam.status === MockExamStatus.IN_PROGRESS;
     const remainingMs = exam.deadlineAt && exam.status === MockExamStatus.IN_PROGRESS ? timeLeftMs(exam.deadlineAt, now) : null;
-    return { ...exam, questions: locked ? [] : exam.questions, locked, remainingMs };
+    const questions = locked ? [] : exam.questions.map(({ group, generatedRubricSnapshot, question: source, ...question }) => {
+      const rubric = readGeneratedRubric(generatedRubricSnapshot) ?? group?.answerKey;
+      const sourcePreview = source?.file.status === "PUBLISHED" && !source.excludedFromBank && fullQuestionText(source.text) === question.text ? questionPreviewFor(source) : undefined;
+      return { ...question, ...(correctOptionOf(rubric?.keyPoints) && { expectsOption: true as const }), ...(sourcePreview && { sourcePreview }) };
+    });
+    return { ...exam, questions, locked, remainingMs };
   } catch (error) {
     logError("mock_exam_retrieval_failed", { userId, mockExamId: mockExamId.slice(0, 100), errorType: errorType(error) });
     throw error;

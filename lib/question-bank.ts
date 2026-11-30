@@ -3,8 +3,9 @@ import { db } from "@/lib/db";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { cleanExtractedQuestion, isUsableQuestion } from "@/lib/question-content";
 import { logError } from "@/lib/logger";
+import { questionPreviewFor, type QuestionPreview } from "@/lib/question-preview";
 
-import { groupCorrectedQuestions, LOW_CONFIDENCE_BELOW, normalizeQuestionText, rankGroups, type RankedGroup } from "@/lib/question-grouping";
+import { cleanQuestionText, groupCorrectedQuestions, groupQuestions, LOW_CONFIDENCE_BELOW, normalizeQuestionText, rankGroups, type GroupedQuestions, type RankedGroup, type SourceQuestion } from "@/lib/question-grouping";
 
 
 const errorType = (error: unknown) => (error instanceof Error ? error.name : "Unknown");
@@ -45,7 +46,7 @@ export async function regroupCourseInTransaction(tx: Prisma.TransactionClient, c
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${courseId}))`;
   const questions = (await tx.question.findMany({
     where: { file: courseExams(courseId) },
-    select: { id: true, fileId: true, number: true, text: true, groupId: true, pinnedToQuestionId: true, splitOut: true, excludedFromBank: true, textCorrectedAt: true, file: { select: { year: true } } },
+    select: { id: true, fileId: true, number: true, text: true, groupId: true, aiGroupKey: true, pinnedToQuestionId: true, splitOut: true, excludedFromBank: true, textCorrectedAt: true, file: { select: { year: true } } },
   })).map(question => ({ ...question }));
 
   // Repair legacy text without replacing question IDs, admin edits or historical outcomes.
@@ -65,7 +66,32 @@ export async function regroupCourseInTransaction(tx: Prisma.TransactionClient, c
       question.text = cleaned;
     }
   }
-  const ranked = rankGroups(groupCorrectedQuestions(questions.map(({ id, fileId, number, text, pinnedToQuestionId, splitOut, excludedFromBank, file }) => ({ id, fileId, number, text, pinnedToQuestionId, splitOut, excludedFromBank, year: file.year }))));
+  // Reuse validated model memberships for local rebuilds, with admin pins, splits and exclusions applied on top.
+  const prefix = `${courseId}:`;
+  const keys = new Map(questions.flatMap(question => question.aiGroupKey?.startsWith(prefix)
+    ? [[question.id, { key: question.aiGroupKey.slice(prefix.length + 2), representative: question.aiGroupKey[prefix.length] === "r" }] as const] : []));
+  const groupWithAi = (sources: SourceQuestion[]) => {
+    const aiGroups = new Map<string, GroupedQuestions>();
+    const remaining: SourceQuestion[] = [];
+    for (const question of sources) {
+      const membership = keys.get(question.id);
+      if (!membership) { remaining.push(question); continue; }
+      const { key, representative } = membership;
+      const current = aiGroups.get(key);
+      if (!current) aiGroups.set(key, { normalizedText: key, text: cleanQuestionText(question.text), questions: [question], reworded: [] });
+      else {
+        if (representative) current.text = cleanQuestionText(question.text);
+        current.questions.push(question);
+      }
+    }
+    for (const group of groupQuestions(remaining)) {
+      const existing = aiGroups.get(group.normalizedText);
+      if (existing) existing.questions.push(...group.questions);
+      else aiGroups.set(group.normalizedText, group);
+    }
+    return [...aiGroups.values()];
+  };
+  const ranked = rankGroups(groupCorrectedQuestions(questions.map(({ id, fileId, number, text, pinnedToQuestionId, splitOut, excludedFromBank, file }) => ({ id, fileId, number, text, pinnedToQuestionId, splitOut, excludedFromBank, year: file.year })), keys.size ? groupWithAi : groupQuestions));
 
 
   await tx.questionGroup.deleteMany({ where: { courseId, normalizedText: { notIn: ranked.map(group => group.normalizedText) } } });
@@ -141,7 +167,7 @@ const groupInclude = {
     // Defense in depth: the rebuild never groups an unpublished paper's questions (US-13).
     where: { file: PUBLISHED_FILES },
     select: {
-      id: true, number: true, text: true, fileId: true, excludedFromBank: true,
+      id: true, number: true, text: true, fileId: true, excludedFromBank: true, sourceRegions: true, textCorrectedAt: true,
       file: { select: { id: true, title: true, year: true, examType: true, term: { select: { id: true, name: true } }, professor: { select: { id: true, name: true } } } },
     },
     orderBy: [{ fileId: "asc" }, { number: "asc" }],
@@ -163,6 +189,7 @@ export type QuestionBankGroup = {
   rank: number;
   text: string;
   paperCount: number;
+  sourcePreview?: QuestionPreview;
   course: GroupRow["course"];
   questions: Array<{ id: string; number: number; text: string; fileId: string }>;
   papers: Paper[];
@@ -194,11 +221,15 @@ export async function getQuestionBank(courseId: string, filters: QuestionBankFil
       || group.questions.some(question => normalizeQuestionText(question.text).includes(keyword));
     // Protect old groups even before the admin has run cleanup/regroup.
     const usable = rows.map(group => ({ ...group, questions: group.questions.filter(isUsableQuestion) })).filter(group => group.questions.length);
-    const groups = usable.filter(matches).map((group): QuestionBankGroup => ({
-      id: group.id, rank: group.rank, text: cleanExtractedQuestion(group.text) || cleanExtractedQuestion(group.questions[0].text), paperCount: papersOf(group).length, course: group.course,
-      questions: group.questions.map(({ id, number, text, fileId }) => ({ id, number, text, fileId })),
-      papers: papersOf(group),
-    }));
+    const groups = usable.filter(matches).map((group): QuestionBankGroup => {
+      const source = group.questions.find(question => cleanQuestionText(question.text) === group.text) ?? group.questions[0];
+      const sourcePreview = questionPreviewFor(source);
+      const papers = papersOf(group);
+      return {
+        id: group.id, rank: group.rank, text: cleanExtractedQuestion(group.text) || cleanExtractedQuestion(group.questions[0].text), paperCount: papers.length, course: group.course,
+        ...(sourcePreview && { sourcePreview }), questions: group.questions.map(({ id, number, text, fileId }) => ({ id, number, text, fileId })), papers,
+      };
+    });
     return { totalPapers, groups };
   } catch (error) {
     logError(filtered ? "question_search_failed" : "question_bank_retrieval_failed", {
@@ -231,10 +262,10 @@ export async function getQuestionBankFilterOptions(courseId: string) {
 }
 
 // Admin overview: every course with extracted questions, how many, and how many groups they form.
-export async function getQuestionBankOverview() {
+export async function getQuestionBankOverview(includeUnprocessed = false) {
   try {
     const [papers, courses] = await Promise.all([
-      db.courseFile.findMany({ where: { category: FileCategory.EXAM, ...PUBLISHED_FILES, questions: { some: {} } }, select: { courseId: true, _count: { select: { questions: true } } } }),
+      db.courseFile.findMany({ where: { category: FileCategory.EXAM, ...PUBLISHED_FILES, ...(includeUnprocessed ? {} : { questions: { some: {} } }) }, select: { courseId: true, _count: { select: { questions: true } } } }),
       db.course.findMany({ select: { id: true, code: true, name: true, _count: { select: { questionGroups: true } } }, orderBy: { code: "asc" } }),
     ]);
     const questionCounts = new Map<string, { papers: number; questions: number }>();

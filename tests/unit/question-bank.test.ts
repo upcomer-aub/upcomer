@@ -37,6 +37,22 @@ describe("rebuildQuestionBank", () => {
     { id: "q4", fileId: "paper-2025", number: 2, text: "Q2.", groupId: "group-old", file: { year: 2025 } },
   ];
 
+  it("keeps a model group across local rebuilds and still respects an admin split", async () => {
+    mocks.findCourse.mockResolvedValue({ id: "course-a" });
+    const key = "explain how arrays store values";
+    const questions = [
+      { ...stored[0], text: "Describe contiguous storage in an array.", aiGroupKey: `course-a:m:${key}` },
+      { ...stored[1], text: "Explain how arrays store values.", aiGroupKey: `course-a:r:${key}` },
+      { ...stored[2], text: "Explain how arrays store values.", aiGroupKey: `course-a:m:${key}`, splitOut: true },
+    ];
+    mocks.findQuestions.mockResolvedValue(questions);
+    expect(await rebuildQuestionBank("course-a")).toMatchObject({ ok: true, groupCount: 2 });
+    expect(mocks.createGroups).toHaveBeenCalledWith({ data: [
+      { courseId: "course-a", normalizedText: key, text: questions[1].text, paperCount: 2, rank: 1 },
+      { courseId: "course-a", normalizedText: `${key} #split:q3`, text: questions[2].text, paperCount: 1, rank: 2 },
+    ], select: { id: true, normalizedText: true } });
+  });
+
   it("groups and ranks the course's exam questions under a per-course lock", async () => {
     mocks.findCourse.mockResolvedValue({ id: "course-a" });
     mocks.findQuestions.mockResolvedValue(stored);

@@ -1,0 +1,5 @@
+.preview { margin: .5rem 0; min-width: 0; }
+.image { display: block; max-width: 100%; height: auto; background: white; border: 1px solid var(--border); border-radius: var(--radius-small); }
+.zoom { display: none; }
+.extracted { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .zoom { display: inline-block; margin-top: .35rem; } }

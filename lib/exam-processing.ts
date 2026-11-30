@@ -1,9 +1,10 @@
 import { FileCategory, FileStatus, ProcessingStage, ProcessingStatus, type Prisma } from "@prisma/client";
+import { AiExamBankError, aiExamPipelineEnabled, applyAiExamBank, assertAiExamSnapshot, prepareAiExamBank } from "@/lib/ai-exam-bank";
 import { db } from "@/lib/db";
 import { ExtractionError, extractExamQuestions } from "@/lib/exam-extraction";
 import { FileUnavailableError, getOriginalFile } from "@/lib/files";
 import { logError } from "@/lib/logger";
-import { rebuildQuestionBank } from "@/lib/question-bank";
+import { rebuildQuestionBank, regroupCourseInTransaction } from "@/lib/question-bank";
 
 const REASONS: Record<string, string> = {
   no_text: "No extractable text was found in this PDF.",
@@ -12,10 +13,13 @@ const REASONS: Record<string, string> = {
   unsupported_type: "Question extraction supports PDF exams only.",
   missing_file: "The stored file is missing or unavailable.",
   grouping_failed: "The questions could not be grouped and ranked.",
+  ai_exam_unavailable: "AI exam processing is unavailable. Check the provider configuration or retry.",
+  ai_exam_invalid: "The AI returned an incomplete or invalid question ranking. Retry processing.",
+  ai_exam_too_large: "The course papers exceed the AI exam processing input limit.",
   unexpected: "Processing failed unexpectedly.",
   superseded: "The file changed or a newer processing attempt took over. Open the latest processing result.",
 };
-export const processingReason = (reason: string | null) => REASONS[reason ?? ""] ?? REASONS.unexpected;
+export const processingReason = (reason: string | null, fallback = REASONS.unexpected) => REASONS[reason ?? ""] ?? fallback;
 const STALE_RUN_MS = 15 * 60 * 1000;
 const errorType = (error: unknown) => error instanceof Error ? error.name : "Unknown";
 
@@ -84,6 +88,20 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
   logError("exam_processing_started", context);
   let stage: ProcessingStage = ProcessingStage.EXTRACTION;
   try {
+    if (aiExamPipelineEnabled()) {
+      const prepared = await prepareAiExamBank(file.courseId, fileId);
+      stage = ProcessingStage.GROUPING;
+      await db.$transaction(async tx => {
+        await assertCurrentProcessing(tx, file, run.id);
+        await assertAiExamSnapshot(tx, file.courseId, prepared);
+        await applyAiExamBank(tx, prepared);
+        await regroupCourseInTransaction(tx, file.courseId);
+        await tx.fileProcessingRun.update({ where: { id: run.id }, data: { stage, status: ProcessingStatus.SUCCEEDED } });
+      }, { timeout: 30_000 });
+      const questionCount = prepared.questionCount ?? 0;
+      logError("exam_processing_completed", { ...context, questionCount: String(questionCount), durationMs: String(Math.round(performance.now() - started)) });
+      return { ok: true as const, runId: run.id, questionCount };
+    }
     // Older files may already have questions. Keep those rows and just rank them.
     let questionCount = await db.question.count({ where: { fileId } });
     if (!questionCount) {
@@ -112,6 +130,7 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
     return { ok: true as const, runId: run.id, questionCount };
   } catch (error) {
     const reason = error instanceof ProcessingSuperseded ? "superseded"
+      : error instanceof AiExamBankError ? error.reason
       : error instanceof ExtractionError ? error.reason
       : error instanceof FileUnavailableError ? "missing_file"
       : stage === ProcessingStage.GROUPING ? "grouping_failed" : "unexpected";

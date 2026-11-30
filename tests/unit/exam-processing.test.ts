@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   file: { findUnique: vi.fn(), findMany: vi.fn() },
   run: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
   countQuestions: vi.fn(), deleteQuestions: vi.fn(), createQuestions: vi.fn(), transaction: vi.fn(), lock: vi.fn(),
-  getOriginalFile: vi.fn(), extract: vi.fn(), rebuild: vi.fn(), log: vi.fn(),
+  getOriginalFile: vi.fn(), extract: vi.fn(), readBlocks: vi.fn(), rebuild: vi.fn(), regroup: vi.fn(), assign: vi.fn(), log: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: {
   courseFile: mocks.file, fileProcessingRun: mocks.run,
@@ -13,17 +13,23 @@ vi.mock("@/lib/db", () => ({ db: {
 vi.mock("@/lib/files", () => ({ getOriginalFile: mocks.getOriginalFile, FileUnavailableError: class FileUnavailableError extends Error {} }));
 vi.mock("@/lib/exam-extraction", () => ({
   extractExamQuestions: mocks.extract,
+  readExamBlocks: mocks.readBlocks,
   ExtractionError: class ExtractionError extends Error { constructor(public reason: string) { super(reason); } },
 }));
-vi.mock("@/lib/question-bank", () => ({ rebuildQuestionBank: mocks.rebuild }));
+vi.mock("@/lib/question-bank", () => ({
+  rebuildQuestionBank: mocks.rebuild, regroupCourseInTransaction: mocks.regroup,
+  courseExams: (courseId: string) => ({ courseId, category: "EXAM", status: "PUBLISHED" }),
+}));
 vi.mock("@/lib/logger", () => ({ logError: mocks.log }));
 import { ExtractionError } from "@/lib/exam-extraction";
+import { aiExamPipelineEnabled } from "@/lib/ai-exam-bank";
 import { FileUnavailableError } from "@/lib/files";
 import { canRetryRun, getExamProcessingRuns, processExamFile, retryFailedExam } from "@/lib/exam-processing";
 
 beforeEach(() => {
   for (const mock of [mocks.file.findUnique, mocks.file.findMany, mocks.run.create, mocks.run.update, mocks.run.updateMany, mocks.run.findFirst,
-    mocks.countQuestions, mocks.deleteQuestions, mocks.createQuestions, mocks.transaction, mocks.lock, mocks.getOriginalFile, mocks.extract, mocks.rebuild, mocks.log]) mock.mockReset();
+    mocks.countQuestions, mocks.deleteQuestions, mocks.createQuestions, mocks.transaction, mocks.lock, mocks.getOriginalFile, mocks.extract,
+    mocks.readBlocks, mocks.rebuild, mocks.regroup, mocks.assign, mocks.log]) mock.mockReset();
   mocks.file.findUnique.mockResolvedValue({ id: "file-a", courseId: "course-a", category: "EXAM", status: "PUBLISHED", mimeType: "application/pdf", storageKey: "exams/file-a.pdf", updatedAt: new Date("2026-01-01") });
   mocks.run.create.mockImplementation(async () => {
     mocks.run.findFirst.mockResolvedValue({ id: "run-a", status: "RUNNING" });
@@ -35,10 +41,49 @@ beforeEach(() => {
   mocks.extract.mockResolvedValue(["1. First question?", "2. Second question?"]);
   mocks.countQuestions.mockResolvedValue(0);
   mocks.rebuild.mockResolvedValue({ ok: true });
-  mocks.transaction.mockImplementation((work: (tx: object) => unknown) => work({ $executeRaw: mocks.lock, courseFile: mocks.file, fileProcessingRun: mocks.run, question: { deleteMany: mocks.deleteQuestions, createMany: mocks.createQuestions } }));
+  mocks.transaction.mockImplementation((work: (tx: object) => unknown) => work({ $executeRaw: mocks.lock, courseFile: mocks.file, fileProcessingRun: mocks.run, question: { deleteMany: mocks.deleteQuestions, createMany: mocks.createQuestions, updateMany: mocks.assign } }));
 });
 
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
 describe("exam processing and retry", () => {
+  it("defaults to AI with a provider and keeps local processing available", () => {
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "test", DEEPSEEK_API_KEY: "fixture-key" };
+    expect(aiExamPipelineEnabled(env)).toBe(true);
+    expect(aiExamPipelineEnabled({ ...env, AI_EXAM_PIPELINE_ENABLED: "false" })).toBe(false);
+    expect(aiExamPipelineEnabled({ NODE_ENV: "test", AI_EXAM_PIPELINE_ENABLED: "true" })).toBe(false);
+  });
+
+  it.each([false, true])("validates and commits the AI multi-paper ranking atomically (stale snapshot: %s)", async stale => {
+    vi.stubEnv("AI_EXAM_PIPELINE_ENABLED", undefined);
+    vi.stubEnv("DEEPSEEK_API_KEY", "fixture-key");
+    mocks.readBlocks.mockResolvedValue([{ id: "b1", page: 1, x: 20, y: 50, text: "1. Explain binary search." }]);
+    const files = [
+      { ...await mocks.file.findUnique(), year: 2025, questions: [] },
+      { id: "previous", year: 2024, questions: [{ id: "old-question", number: 1, text: "Describe binary search.", excludedFromBank: false }] },
+    ];
+    mocks.file.findMany.mockResolvedValueOnce(files).mockResolvedValue(stale ? files.slice(0, 1) : files);
+    const fetcher = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      rankedQuestions: [{ rank: 1, paperCount: 2, representativeOccurrence: 0,
+        occurrences: [{ paperId: "file-a", blockIds: ["b1"] }, { paperId: "previous", blockIds: ["q1"] }] }],
+    }) } }] })));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await processExamFile("file-a");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    if (stale) {
+      expect(result).toMatchObject({ ok: false, reason: "superseded" });
+      expect(mocks.createQuestions).not.toHaveBeenCalled();
+      expect(mocks.assign).not.toHaveBeenCalled();
+      expect(mocks.regroup).not.toHaveBeenCalled();
+      return;
+    }
+    expect(result).toEqual({ ok: true, runId: "run-a", questionCount: 1 });
+    expect(mocks.createQuestions).toHaveBeenCalledWith({ data: [{ fileId: "file-a", number: 1, text: "1. Explain binary search.", aiGroupKey: "course-a:r:explain binary search" }] });
+    expect(mocks.assign).toHaveBeenCalledWith(expect.objectContaining({ data: { aiGroupKey: "course-a:m:explain binary search" } }));
+    expect(mocks.regroup).toHaveBeenCalledWith(expect.anything(), "course-a");
+    expect(mocks.run.update).toHaveBeenLastCalledWith({ where: { id: "run-a" }, data: { status: "SUCCEEDED", stage: "GROUPING" } });
+  });
+
   it("never writes old extracted text after the source file revision changes", async () => {
     const snapshot = await mocks.file.findUnique();
     mocks.extract.mockImplementation(async () => {

@@ -126,6 +126,11 @@ describe("reportQuestionAction", () => {
     const location = await redirectedTo(reportQuestionAction(form({ courseId: "../../admin?x=1", ...valid })));
     expect(location).toMatch(/^\/courses\/\.\.%2F\.\.%2Fadmin%3Fx%3D1\/exam\?/);
   });
+  it("drops null characters from the note before storing it (fix list T1)", async () => {
+    const nul = String.fromCharCode(0);
+    await redirectedTo(reportQuestionAction(form({ courseId: "course-a", ...valid, note: `Two${nul} questions${nul}` })));
+    expect(tx.questionReport.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ note: "Two questions" }) }));
+  });
   it("sends a logged-out student to log in before anything is stored", async () => {
     requireUser.mockRejectedValue(new Error("NEXT_REDIRECT /login"));
     await expect(reportQuestionAction(form({ courseId: "course-a", ...valid }))).rejects.toThrow("NEXT_REDIRECT /login");

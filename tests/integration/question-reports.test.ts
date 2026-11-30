@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { getConsolidatedExam } from "@/lib/consolidated-exam";
 import { rebuildQuestionBank } from "@/lib/question-bank";
-import { closeReportGroup, getReportQueue, reportQuestion } from "@/lib/question-reports";
+import { closeReportGroup, getOpenReportedGroupIds, getReportQueue, reportQuestion } from "@/lib/question-reports";
 import { resetRateLimits } from "@/lib/rate-limit";
 
 // Fix list S1: an admin resolves or dismisses a reported question, and its student can report it again.
@@ -46,14 +46,17 @@ afterAll(async () => {
 
 describe("closing question reports (fix list S1)", () => {
   it("resolves a question's reports: they leave the queue, and the student can report the question again", async () => {
-    const { groupId } = await reportedGroup();
+    const { courseId, groupId } = await reportedGroup();
+    expect(await getOpenReportedGroupIds(studentId, courseId)).toEqual(new Set());
     expect(await reportQuestion(studentId, { groupId, reason: "WRONG_TEXT" })).toMatchObject({ ok: true });
+    expect(await getOpenReportedGroupIds(studentId, courseId)).toEqual(new Set([groupId]));
     expect(await reportQuestion(studentId, { groupId, reason: "WRONG_TEXT" })).toEqual({ ok: false, error: "duplicate" });
     const item = await queuedFor(groupId);
     expect(item?.questionId).toEqual(expect.any(String));
 
     expect(await closeReportGroup(adminId, { decision: "resolve", groupId })).toEqual({ ok: true, decision: "resolve", closed: 1 });
     expect(await queuedFor(groupId)).toBeUndefined();
+    expect(await getOpenReportedGroupIds(studentId, courseId)).toEqual(new Set());
     const closed = await db.questionReport.findMany({ where: { groupId }, select: { status: true, closedById: true, closedAt: true } });
     expect(closed).toEqual([{ status: "RESOLVED", closedById: adminId, closedAt: expect.any(Date) }]);
 

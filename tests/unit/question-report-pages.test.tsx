@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
-  requireAdmin: vi.fn(), getCurrentUser: vi.fn(), getReportQueue: vi.fn(), getCourseById: vi.fn(), getConsolidatedExam: vi.fn(),
+  requireAdmin: vi.fn(), getCurrentUser: vi.fn(), getReportQueue: vi.fn(), getOpenReportedGroupIds: vi.fn(), getCourseById: vi.fn(), getConsolidatedExam: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireAdmin: mocks.requireAdmin, getCurrentUser: mocks.getCurrentUser, requireUser: vi.fn() }));
-vi.mock("@/lib/question-reports", () => ({ getReportQueue: mocks.getReportQueue }));
+vi.mock("@/lib/question-reports", () => ({ getReportQueue: mocks.getReportQueue, getOpenReportedGroupIds: mocks.getOpenReportedGroupIds }));
 vi.mock("@/lib/question-report-actions", () => ({ reportQuestionAction: vi.fn() }));
 vi.mock("@/lib/question-report-admin-actions", () => ({ closeQuestionReportsAction: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
@@ -46,6 +46,7 @@ beforeEach(() => {
   mocks.getCurrentUser.mockReset().mockResolvedValue({ id: "student-1", role: "STUDENT" });
   mocks.getReportQueue.mockReset().mockResolvedValue({ items: [item, orphan], total: 2, reportCount: 4, page: 1, totalPages: 1 });
   mocks.getCourseById.mockReset().mockResolvedValue(course);
+  mocks.getOpenReportedGroupIds.mockReset().mockResolvedValue(new Set());
   mocks.getConsolidatedExam.mockReset().mockResolvedValue({ ...exam, sections: [{ tier: "VERY_LIKELY", questions: exam.questions }] });
 });
 
@@ -141,6 +142,23 @@ describe("reporting from the Upcomer Exam (US-23)", () => {
     const refused = await examPage({ report_error: "duplicate", at: "1" });
     expect(card(refused, 1)).toContain('<p class="notice error" role="alert">You already reported this question. An admin will check it.</p>');
     expect(refused.match(/You already reported this question\./g)).toHaveLength(1);
+  });
+  it("shows no form for a question the student already reported, until an admin closes the report (fix list S3)", async () => {
+    mocks.getOpenReportedGroupIds.mockResolvedValue(new Set(["group-1"]));
+    const html = await examPage();
+    expect(mocks.getOpenReportedGroupIds).toHaveBeenCalledWith("student-1", "course-a");
+    expect(card(html, 1)).toContain("You reported this question. An admin will check it.");
+    expect(html).not.toContain("Report a problem with question 1");
+    // Right after reporting, the card's own notice says it, once.
+    const sent = await examPage({ reported: "1", at: "1" });
+    expect(sent.match(/Thanks, your report was sent\./g)).toHaveLength(1);
+    expect(sent).not.toContain("You reported this question.");
+    expect(sent).not.toContain("Report a problem with question 1");
+  });
+  it("does not look up reports for a visitor", async () => {
+    mocks.getCurrentUser.mockResolvedValue(null);
+    await examPage();
+    expect(mocks.getOpenReportedGroupIds).not.toHaveBeenCalled();
   });
   it("keeps the outcome at the top when the named question is not on the page", async () => {
     const html = await examPage({ reported: "1", at: "99" });

@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({ redirect }));
 import { reportQuestionAction } from "@/lib/question-report-actions";
 import { MAX_REPORT_NOTE_LENGTH, reportMessage } from "@/lib/question-report-rules";
 import { closeQuestionReportsAction } from "@/lib/question-report-admin-actions";
-import { closeQuestionReports, closeReportGroup, getReportQueue, REPORT_QUEUE_PAGE_SIZE, reportLimit, reportQuestion } from "@/lib/question-reports";
+import { closeQuestionReports, closeReportGroup, getOpenReportedGroupIds, getReportQueue, REPORT_QUEUE_PAGE_SIZE, reportLimit, reportQuestion } from "@/lib/question-reports";
 import { resetRateLimits } from "@/lib/rate-limit";
 
 let errors: ReturnType<typeof vi.spyOn>;
@@ -250,5 +250,20 @@ describe("closeQuestionReportsAction (fix list S1)", () => {
     data.append("reportId", "r2");
     await redirectedTo(closeQuestionReportsAction(data));
     expect(questionReport.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: { in: ["r1", "r2"] }, status: "OPEN" } }));
+  });
+});
+
+describe("getOpenReportedGroupIds (fix list S3)", () => {
+  it("lists the questions of one course the student has an open report of", async () => {
+    questionReport.findMany.mockResolvedValue([{ groupId: "group-1" }, { groupId: "group-2" }, { groupId: "group-1" }]);
+    expect(await getOpenReportedGroupIds("student-1", "course-a")).toEqual(new Set(["group-1", "group-2"]));
+    expect(questionReport.findMany).toHaveBeenCalledWith({
+      where: { reporterId: "student-1", courseId: "course-a", status: "OPEN", groupId: { not: null } }, select: { groupId: true },
+    });
+  });
+  it("logs a failed read and gives no questions, so the forms still show", async () => {
+    questionReport.findMany.mockRejectedValue(Object.assign(new Error("down"), { name: "PrismaClientKnownRequestError" }));
+    expect(await getOpenReportedGroupIds("student-1", "course-a")).toEqual(new Set());
+    expect(logged()).toEqual([expect.objectContaining({ event: "question_report_retrieval_failed", courseId: "course-a", errorType: "PrismaClientKnownRequestError" })]);
   });
 });

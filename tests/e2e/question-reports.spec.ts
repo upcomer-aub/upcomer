@@ -87,7 +87,7 @@ test("reworded questions appear once on the Upcomer Exam, with every paper count
   await expect(page.getByRole("link", { name: "Log in", exact: true }).last()).toHaveAttribute("href", `/login?next=${encodeURIComponent(exam)}`);
 });
 
-test("a student reports a wrong grouping, and a second report of the same question is refused (US-23)", async ({ page }) => {
+test("a student reports a wrong grouping, and the question then shows no second report form (US-23, fix list S3)", async ({ page }) => {
   await logIn(page, students.a.email);
   await page.goto(exam);
   await report(page, 1, /Different questions are shown as one/, note);
@@ -96,9 +96,12 @@ test("a student reports a wrong grouping, and a second report of the same questi
   await expect(page).toHaveURL(new RegExp(`${exam}\\?reported=1&at=1(#question-1)?$`));
   await expect(page.getByRole("status")).toContainText("Thanks, your report was sent.");
   await expect(page.locator("#question-1").getByRole("status")).toContainText("Thanks, your report was sent.");
-  await report(page, 1, /The text is wrong/);
-  await expect(page.locator("p.notice.error")).toHaveText("You already reported this question. An admin will check it.");
-  await expect(page.locator("#question-1 p.notice.error")).toHaveText("You already reported this question. An admin will check it.");
+  // The reported question has no form any more (a second report would only be refused); the others still have one.
+  await expect(page.locator("#question-1").getByText("Report a problem with question 1")).toHaveCount(0);
+  await page.goto(exam);
+  await expect(page.locator("#question-1")).toContainText("You reported this question. An admin will check it.");
+  await expect(page.locator("#question-1").getByText("Report a problem with question 1")).toHaveCount(0);
+  await expect(page.locator("#question-2").getByText("Report a problem with question 2")).toBeVisible();
   const stored = await db.questionReport.findMany({ where: { courseId } });
   expect(stored).toHaveLength(1);
   expect(stored[0]).toMatchObject({ reporterId: students.a.id, reason: "WRONG_GROUPING", note, status: "OPEN", questionText: "What is the difference between TCP and UDP?" });
@@ -142,6 +145,8 @@ test("an admin resolves the reports: they leave the queue, and the student can r
   const student = await browser.newPage();
   await logIn(student, students.a.email);
   await student.goto(exam);
+  // The closed report no longer hides the form (fix list S3).
+  await expect(student.locator("#question-1")).not.toContainText("You reported this question.");
   await report(student, 1, /The text is wrong/);
   await expect(student.locator("#question-1").getByRole("status")).toContainText("Thanks, your report was sent.");
   // A student never reaches the admin queue.

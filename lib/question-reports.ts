@@ -124,6 +124,21 @@ export const getReportQueue = (requestedPage = 1) => timed("question_report_queu
   }
 });
 
+// The questions of one course that the student has an open report of (fix list S3), so the Upcomer Exam shows "You
+// reported this question" instead of a form that would only answer "already reported". Once an admin closes the report,
+// the form is back. A failed read is logged and gives no questions: the forms show, and a second report is still refused.
+export async function getOpenReportedGroupIds(userId: string, courseId: string): Promise<Set<string>> {
+  try {
+    const rows = await db.questionReport.findMany({
+      where: { reporterId: userId, courseId, status: QuestionReportStatus.OPEN, groupId: { not: null } }, select: { groupId: true },
+    });
+    return new Set(rows.flatMap(row => (row.groupId ? [row.groupId] : [])));
+  } catch (error) {
+    logError("question_report_retrieval_failed", { courseId, userId, errorType: errorType(error) });
+    return new Set();
+  }
+}
+
 // For admin corrections (US-75): closes every open report of a question, or the given reports, for one admin. Returns how
 // many were closed. The caller checks the admin and logs the correction itself.
 export async function closeQuestionReports(adminId: string, target: { groupId: string } | { reportIds: string[] }, status: "RESOLVED" | "DISMISSED" = "RESOLVED") {

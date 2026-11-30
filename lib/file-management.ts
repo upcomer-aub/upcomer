@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
+import { AiExamBankError, aiExamPipelineEnabled, applyAiExamBank, assertAiExamSnapshot, prepareAiExamBank } from "@/lib/ai-exam-bank";
 import { db } from "@/lib/db";
 import { extractExamQuestions } from "@/lib/exam-extraction";
 import { resolveStoragePath } from "@/lib/files";
@@ -79,12 +80,18 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
     if (!before) throw new ManagementRefusal("not_found");
     if (before.updatedAt.toISOString() !== expectedVersion) throw new ManagementRefusal("stale");
     let texts: string[] = [];
+    let prepared: Awaited<ReturnType<typeof prepareAiExamBank>> | undefined;
     if (mutation.operation === "replace") {
       const type = validateUploadFile(mutation.fileName, mutation.bytes);
       if (before.category === "EXAM") {
         if (type.mimeType !== "application/pdf") throw new ManagementRefusal("unsupported_exam");
-        try { texts = await extractExamQuestions(mutation.bytes); }
-        catch { throw new ManagementRefusal("invalid_file"); }
+        try {
+          if (before.status === "PUBLISHED" && aiExamPipelineEnabled()) prepared = await prepareAiExamBank(before.courseId, fileId, mutation.bytes);
+          else texts = await extractExamQuestions(mutation.bytes);
+        } catch (error) {
+          if (error instanceof AiExamBankError) throw new ManagementRefusal(error.reason === "superseded" ? "stale" : "unexpected");
+          throw new ManagementRefusal("invalid_file");
+        }
       }
       staged = await stageReplacement(fileId, before.category, mutation.fileName, mutation.bytes);
     }
@@ -106,6 +113,7 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
       if (active) throw new ManagementRefusal("busy");
       if (mutation.operation === "remove") await tx.courseFile.delete({ where: { id: fileId } });
       else {
+        if (prepared) await assertAiExamSnapshot(tx, before.courseId, prepared);
         await tx.question.deleteMany({ where: { fileId } });
         await tx.courseFile.update({ where: { id: fileId }, data: {
           storageKey: staged!.storageKey, originalFileName: path.basename(mutation.fileName.replaceAll("\\", "/")).slice(0, 255),
@@ -114,7 +122,8 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
           updatedAt: new Date(Math.max(Date.now(), file.updatedAt.getTime() + 1)),
         } });
         if (file.category === "EXAM" && file.status === "PUBLISHED") {
-          await tx.question.createMany({ data: texts.map((text, index) => ({ fileId, number: index + 1, text })) });
+          if (prepared) await applyAiExamBank(tx, prepared);
+          else await tx.question.createMany({ data: texts.map((text, index) => ({ fileId, number: index + 1, text })) });
           await tx.fileProcessingRun.create({ data: { fileId, status: "SUCCEEDED", stage: "GROUPING" } });
         }
       }
@@ -128,7 +137,8 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
     return { ok: true as const, courseId: before.courseId, cleanupPending: !cleaned };
   } catch (error) {
     if (staged && !committed) await unlink(staged.destination).catch(() => logError("file_management_cleanup_failed", { fileId, operation: "rollback" }));
-    const reason = error instanceof ManagementRefusal ? error.reason : error instanceof UploadError ? "invalid_file" : "unexpected";
+    const reason = error instanceof ManagementRefusal ? error.reason : error instanceof UploadError ? "invalid_file"
+      : error instanceof AiExamBankError && error.reason === "superseded" ? "stale" : "unexpected";
     logError(reason === "unexpected" ? "file_management_failed" : "file_management_refused", { userId: adminId, fileId, operation: mutation.operation, reason, errorType: error instanceof Error ? error.name : "Unknown" });
     return { ok: false as const, error: reason };
   }

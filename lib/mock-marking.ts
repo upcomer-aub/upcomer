@@ -4,7 +4,8 @@ import { recordLearningEvents, recordMockOutcomes } from "@/lib/learning-evidenc
 import { readGeneratedRubric } from "@/lib/generated-rubric-rules";
 import type { LearningEventInput } from "@/lib/learning-evidence-rules";
 import { errorCode, logError } from "@/lib/logger";
-import { eventCorrect, markAnswer, parseAnswerKey, type AnswerKeyError, type Marking, type MarkOutcomeName } from "@/lib/mock-marking-rules";
+import { gradeWrittenAnswers, mockGradingMode } from "@/lib/mock-ai-grading";
+import { correctOptionOf, eventCorrect, markAnswer, parseAnswerKey, type AnswerKeyError, type Marking, type MarkOutcomeName } from "@/lib/mock-marking-rules";
 import { checkRateLimit, limitFromEnv } from "@/lib/rate-limit";
 import { timed } from "@/lib/timing";
 
@@ -65,7 +66,18 @@ async function deliverGeneratedEvents(userId: string, courseId: string, attemptI
 
 // Marks the student's submitted exam if it is not marked yet. Safe to call more than once: a marked exam is left as it is
 // (marked: false), and its events are delivered again only as duplicates.
+const markingInFlight = new Map<string, Promise<MarkResult>>();
+
 export async function markMockExam(userId: string, mockExamId: string): Promise<MarkResult> {
+  const key = JSON.stringify([userId, mockExamId]);
+  const running = markingInFlight.get(key);
+  if (running) return running;
+  const pending = markSubmittedExam(userId, mockExamId);
+  markingInFlight.set(key, pending);
+  try { return await pending; } finally { markingInFlight.delete(key); }
+}
+
+async function markSubmittedExam(userId: string, mockExamId: string): Promise<MarkResult> {
   const context = { userId, mockExamId: mockExamId.slice(0, 100) };
   try {
     return await timed("mock_exam_marking", context, async (): Promise<MarkResult> => {
@@ -73,7 +85,7 @@ export async function markMockExam(userId: string, mockExamId: string): Promise<
         where: { id: mockExamId, userId },
         select: {
           id: true, courseId: true, status: true, markedAt: true,
-          questions: { orderBy: { position: "asc" }, select: { id: true, position: true, groupId: true, questionId: true, generatedQuestionId: true, generatedRubricSnapshot: true, outcome: true, answer: true } },
+          questions: { orderBy: { position: "asc" }, select: { id: true, position: true, text: true, groupId: true, questionId: true, generatedQuestionId: true, generatedRubricSnapshot: true, outcome: true, answer: true } },
         },
       });
       if (!exam) return { ok: false, error: "not_found" };
@@ -91,8 +103,34 @@ export async function markMockExam(userId: string, mockExamId: string): Promise<
       const marks = exam.questions.map(question => {
         const generatedKey = readGeneratedRubric(question.generatedRubricSnapshot);
         const pastKey = !generatedKey && question.groupId && !question.generatedQuestionId ? keys.get(question.groupId) ?? null : null;
-        return { question, marking: markAnswer(question.answer, generatedKey ?? pastKey) satisfies Marking, pastKey };
+        const rubric = generatedKey ?? pastKey;
+        return { question, marking: markAnswer(question.answer, rubric) satisfies Marking, pastKey, rubric };
       });
+
+      const mode = mockGradingMode();
+      const gradingStats = { assessed: 0, differs: 0, uncertain: 0, unavailable: 0 };
+      if (mode !== "keyword") {
+        const submitted = marks.flatMap(({ question, rubric, marking }) => rubric && question.answer?.trim()
+          && marking.outcome !== "UNANSWERED" && !correctOptionOf(rubric.keyPoints)
+          ? [{ position: question.position, question: question.text, answer: question.answer, rubric: { keyPoints: rubric.keyPoints, explanation: rubric.explanation } }] : []);
+        const aiMarks = await gradeWrittenAnswers(submitted);
+        for (const entry of marks) {
+          const ai = aiMarks.get(entry.question.position);
+          if (!ai) continue;
+          if (ai.status === "graded") {
+            gradingStats.assessed++;
+            if (JSON.stringify(entry.marking.matchedPoints) !== JSON.stringify(ai.marking.matchedPoints)) gradingStats.differs++;
+            if (mode === "ai") entry.marking = ai.marking;
+          } else {
+            gradingStats[ai.status]++;
+            if (mode === "ai") {
+              const notice = ai.status === "uncertain" ? "AI flagged this answer as uncertain. The keyword checker supplied this mark."
+                : "AI grading was unavailable. The keyword checker supplied this mark.";
+              entry.marking.feedback = [entry.marking.feedback, notice].filter(Boolean).join("\n\n");
+            }
+          }
+        }
+      }
 
       const now = new Date();
       const rows = marks.map(({ question, marking, pastKey }) => ({
@@ -140,6 +178,8 @@ export async function markMockExam(userId: string, mockExamId: string): Promise<
       logError("mock_exam_marked", {
         ...context, courseId: exam.courseId, correct: String(counts.CORRECT), partial: String(counts.PARTIAL), incorrect: String(counts.INCORRECT),
         unanswered: String(counts.UNANSWERED), noKey: String(counts.NO_KEY), eventsRecorded: String(delivered.recorded), eventsSkipped: String(delivered.skipped),
+        ...(mode !== "keyword" && { gradingMode: mode, aiAssessed: String(gradingStats.assessed), aiDifferences: String(gradingStats.differs),
+          aiUncertain: String(gradingStats.uncertain), aiUnavailable: String(gradingStats.unavailable) }),
       });
       return { ok: true, marked: true, counts, eventsRecorded: delivered.recorded, eventsSkipped: delivered.skipped };
     });

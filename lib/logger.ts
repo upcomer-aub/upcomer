@@ -5,6 +5,7 @@ type LogEvent =
   | "advice_publish_failed"
   | "advice_search_failed"
   | "advice_retrieval_failed"
+  | "advice_feed_retrieval_failed"
   | "advice_feed_rate_limited"
   | "advice_edited"
   | "advice_deleted"
@@ -186,6 +187,7 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   advice_publish_failed: "error",
   advice_search_failed: "error",
   advice_retrieval_failed: "error",
+  advice_feed_retrieval_failed: "error",
   advice_feed_rate_limited: "warn",
   advice_edited: "info",
   advice_deleted: "info",

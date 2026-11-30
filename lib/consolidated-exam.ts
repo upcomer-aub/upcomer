@@ -6,6 +6,7 @@ import { sourceQuestionOf } from "@/lib/mock-exam-rules";
 import { getQuestionBank, type QuestionBankGroup } from "@/lib/question-bank";
 import { cleanExtractedQuestion } from "@/lib/question-content";
 import { cleanQuestionText } from "@/lib/question-grouping";
+import type { QuestionPreview } from "@/lib/question-preview";
 
 // The consolidated ordered exam of a course (US-18): every distinct question once, in ranking order, with its repetition
 // evidence (US-17) and likelihood tier (US-19). Built on the ranked question bank in lib/question-bank.ts.
@@ -20,6 +21,7 @@ export type ExamQuestion = {
   rank: number;
   // The full question as extracted, sub-parts included, one per line.
   text: string;
+  sourcePreview?: QuestionPreview;
   // "Appeared in X of Y papers": X is the distinct papers of the course the question appeared in, Y the course's papers.
   paperCount: number;
   totalPapers: number;
@@ -91,6 +93,7 @@ export async function getConsolidatedExam(courseId: string): Promise<Consolidate
     .filter(({ papers }) => papers.length > 0)
     .map(({ group, papers }, index): ExamQuestion => ({
       id: group.id, position: index + 1, rank: group.rank, text: groupText(group),
+      ...(group.sourcePreview && papers.some(paper => paper.id === group.sourcePreview?.fileId) && { sourcePreview: group.sourcePreview }),
       paperCount: papers.length, totalPapers, papers, tier: tierFor(papers.length, totalPapers),
       sourceQuestionId: walkthroughSourceOf(group, papers),
     }));

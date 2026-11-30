@@ -63,18 +63,27 @@ export function importantStems(point: string) {
 export type Marking = { outcome: MarkOutcomeName; matchedPoints: string[]; missedPoints: string[]; feedback: string | null };
 export type AnswerKeyInput = { keyPoints: string[]; explanation: string } | null;
 
+export function correctOptionOf(keyPoints?: string[]) {
+  return keyPoints?.length === 1 ? /^Correct option: ([A-Z])$/i.exec(keyPoints[0])?.[1].toUpperCase() ?? null : null;
+}
+
 // Marks one answer. answer null or blank = not answered. key null = no key (never guessed).
 export function markAnswer(answer: string | null, key: AnswerKeyInput): Marking {
   if (!key || !key.keyPoints.length) {
     return { outcome: "NO_KEY", matchedPoints: [], missedPoints: [], feedback: "This question has no answer key yet, so your answer was not marked." };
   }
+  const option = correctOptionOf(key.keyPoints);
   const given = new Set(stems(answer ?? ""));
   if (!given.size) {
     return { outcome: "UNANSWERED", matchedPoints: [], missedPoints: [...key.keyPoints], feedback: explain([...key.keyPoints], key.explanation, true) };
   }
-  const matchedPoints: string[] = [];
-  const missedPoints: string[] = [];
-  for (const point of key.keyPoints) (importantStems(point).every(word => given.has(word)) ? matchedPoints : missedPoints).push(point);
+  if (option) return markRubricPoints(key, [/^(?:option\s+)?([a-z])[.)]?$/i.exec((answer ?? "").trim())?.[1].toUpperCase() === option]);
+  return markRubricPoints(key, key.keyPoints.map(point => importantStems(point).every(word => given.has(word))));
+}
+
+export function markRubricPoints(key: NonNullable<AnswerKeyInput>, covered: boolean[]): Marking {
+  const matchedPoints = key.keyPoints.filter((_, index) => covered[index]);
+  const missedPoints = key.keyPoints.filter((_, index) => !covered[index]);
   const outcome: MarkOutcomeName = !missedPoints.length ? "CORRECT" : matchedPoints.length ? "PARTIAL" : "INCORRECT";
   return { outcome, matchedPoints, missedPoints, feedback: outcome === "CORRECT" ? (key.explanation || null) : explain(missedPoints, key.explanation, false) };
 }
@@ -101,13 +110,14 @@ export const creditOf = (marking: { outcome: MarkOutcomeName; matchedPoints: str
 // The learning event a marked question records: correct only when every key point is covered. NO_KEY records nothing.
 export const eventCorrect = (outcome: MarkOutcomeName) => (outcome === "NO_KEY" ? null : outcome === "CORRECT");
 
-export type AnswerKeyError = "points_required" | "too_many_points" | "point_too_long" | "explanation_too_long" | "not_found" | "rate_limited" | "unexpected";
+export type AnswerKeyError = "points_required" | "too_many_points" | "point_too_long" | "explanation_too_long" | "invalid_option" | "not_found" | "rate_limited" | "unexpected";
 
 const KEY_MESSAGES: Record<AnswerKeyError, string> = {
   points_required: "Write at least one key point, one per line.",
   too_many_points: `Keep the answer key to ${ANSWER_KEY_MAX_POINTS} key points or fewer.`,
   point_too_long: `Keep each key point to ${ANSWER_KEY_POINT_MAX_LENGTH} characters or fewer.`,
   explanation_too_long: `Keep the explanation to ${ANSWER_KEY_EXPLANATION_MAX_LENGTH} characters or fewer.`,
+  invalid_option: "For a multiple-choice key, enter one line such as Correct option: B.",
   not_found: "That question is no longer in this course's question bank.",
   rate_limited: "Too many answer keys saved in a minute. Wait a moment and try again.",
   unexpected: "The answer key could not be saved. Please try again.",
@@ -127,6 +137,7 @@ export function parseAnswerKey(input: { keyPoints: string; explanation: string }
   });
   const explanation = input.explanation.replace(/\r\n?/g, "\n").trim();
   if (!keyPoints.length) return { ok: false, error: "points_required" };
+  if (keyPoints.some(point => /^correct option\s*:/i.test(point)) && !correctOptionOf(keyPoints)) return { ok: false, error: "invalid_option" };
   if (keyPoints.length > ANSWER_KEY_MAX_POINTS) return { ok: false, error: "too_many_points" };
   if (keyPoints.some(point => point.length > ANSWER_KEY_POINT_MAX_LENGTH)) return { ok: false, error: "point_too_long" };
   if (explanation.length > ANSWER_KEY_EXPLANATION_MAX_LENGTH) return { ok: false, error: "explanation_too_long" };

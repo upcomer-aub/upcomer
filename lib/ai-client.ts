@@ -18,7 +18,7 @@ export type AiFailure = "not_configured" | "timeout" | "network_error" | "http_e
 export type AiResult = { ok: true; content: string; model: string } | { ok: false; error: AiFailure; status?: number };
 
 export type AiPrompt<Input, Output> = {
-  feature: "practice" | "walkthrough" | "mock_feedback";
+  feature: "practice" | "walkthrough" | "mock_feedback" | "exam_pipeline" | "mock_grading";
   version: string;
   messages: (input: Input) => AiMessage[];
   validate: (content: string, input: Input) => { ok: true; value: Output } | { ok: false; error: string };

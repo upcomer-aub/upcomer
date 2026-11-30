@@ -3,6 +3,7 @@ import type { ExamPaper, ExamQuestion, ExamSection } from "@/lib/consolidated-ex
 import { examTypeLabel } from "@/lib/file-metadata-rules";
 import { TIER_DESCRIPTIONS, TIER_LABELS } from "@/lib/likelihood-tiers";
 import { reportMessage } from "@/lib/question-report-rules";
+import { QuestionPdfPreview } from "@/components/question-pdf-preview";
 import { MarkDoneForm } from "./mark-done";
 import { ReportQuestionForm } from "./report-question";
 import styles from "./consolidated-exam.module.css";
@@ -42,7 +43,7 @@ type WalkthroughTarget = { courseId: string; only?: ReadonlySet<string> | null }
 function Question({ question, report, progress, walkthrough }: { question: ExamQuestion; report: ReportTarget; progress?: ProgressTarget; walkthrough?: WalkthroughTarget }) {
   return <li className="card" id={`question-${question.position}`} data-tier={question.tier}>
     <span className="eyebrow">Question {question.position}{" "}<span className={`${styles.badge} ${styles[question.tier]}`}>{TIER_LABELS[question.tier]}</span></span>
-    <p className={styles.text}>{question.text}</p>
+    {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={styles.text}>{question.text}</p>}
     <p className="muted">Appeared in {question.paperCount} of {plural(question.totalPapers, "paper")}</p>
     {question.priorityExplanation && <details><summary>Why this priority?</summary><p className="muted">{question.priorityExplanation}</p></details>}
     <details className={styles.sources}>

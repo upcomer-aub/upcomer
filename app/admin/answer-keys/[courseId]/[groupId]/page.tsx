@@ -25,7 +25,7 @@ export default async function AnswerKeyPage({ params, searchParams }: {
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="groupId" value={group.id} />
       <label className="field">Key points, one per line (at most {ANSWER_KEY_MAX_POINTS})
-        <span className="muted">An answer covers a point when it contains every important word of it, in any order. Keep each point short, for example &quot;SYN, SYN-ACK, ACK&quot;.</span>
+        <span className="muted">Write one point for each part of a complete written answer. For multiple choice, enter one line such as <code>Correct option: B</code>. For unlettered choices, use A for the first choice, B for the second, and so on.</span>
         <textarea name="keyPoints" rows={6} required defaultValue={group.answerKey?.keyPoints.join("\n") ?? ""} />
       </label>
       <label className="field">Explanation for students (optional)

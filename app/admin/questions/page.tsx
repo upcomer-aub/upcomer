@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { aiExamPipelineEnabled } from "@/lib/ai-exam-bank";
 import { requireAdmin } from "@/lib/auth";
+import { processingReason } from "@/lib/exam-processing";
 import { getQuestionBankOverview } from "@/lib/question-bank";
 import { rebuildQuestionBankAction } from "@/lib/question-bank-actions";
 
@@ -13,12 +15,12 @@ const errors: Record<string, string> = {
 export default async function AdminQuestionsPage({ searchParams }: { searchParams: Promise<{ rebuilt?: string; groups?: string; error?: string }> }) {
   await requireAdmin("/admin/questions");
   const { rebuilt, groups, error } = await searchParams;
-  const courses = await getQuestionBankOverview();
+  const courses = await getQuestionBankOverview(aiExamPipelineEnabled());
   const rebuiltCourse = courses.find(course => course.id === rebuilt);
   return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Question Bank</h1>
     <p className="muted">Regroup and rank also cleans recognized exam instructions from existing entries, preserves admin edits and exclusions, and rebuilds the rankings. Use Correct Questions to review ambiguous entries.</p>
     <p className="muted">Extracted questions are grouped and ranked after each paper is processed. Regroup a course here after fixing its papers or questions.</p>
-    {error && <p className="notice error" role="alert">{errors[error] ?? errors.unexpected}</p>}
+    {error && <p className="notice error" role="alert">{errors[error] ?? processingReason(error, errors.unexpected)}</p>}
     {rebuiltCourse && <p className="notice" role="status">Regrouped {rebuiltCourse.code}: {Number(groups) || 0} distinct questions. <Link href={`/courses/${rebuiltCourse.id}/questions`}>Open its question bank</Link></p>}
     {courses.length ? <ul className="list catalog-list">{courses.map(course => <li className="card" key={course.id}>
       <span className="eyebrow">{course.code}</span><h3>{course.name}</h3>

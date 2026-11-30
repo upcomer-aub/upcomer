@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The marking service (US-49) with the database mocked: what is marked against what, the learning events and their
 // one-by-one fallback, idempotence, the answer-key limit, and that nothing typed is logged.
@@ -25,7 +25,7 @@ let errors: ReturnType<typeof vi.spyOn>;
 const logged = () => [...errors.mock.calls, ...(console.log as unknown as ReturnType<typeof vi.fn>).mock.calls, ...(console.warn as unknown as ReturnType<typeof vi.fn>).mock.calls]
   .flatMap(call => { try { return [JSON.parse(String(call[0]))]; } catch { return []; } });
 const question = (position: number, over: Record<string, unknown> = {}) => ({
-  id: `mq-${position}`, position, groupId: `group-${position}`, questionId: `q-${position}`, generatedQuestionId: null, answer: "secret answer text", ...over,
+  id: `mq-${position}`, position, text: "Written question?", groupId: `group-${position}`, questionId: `q-${position}`, generatedQuestionId: null, answer: "secret answer text", ...over,
 });
 const exam = (over: Record<string, unknown> = {}) => ({
   id: "mock-1", courseId: "course-a", status: "SUBMITTED", markedAt: null, questions: [question(1), question(2), question(3, { groupId: null })], ...over,
@@ -33,6 +33,7 @@ const exam = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   resetRateLimits();
+  vi.stubEnv("AI_MOCK_GRADING_MODE", "keyword");
   delete process.env.ANSWER_KEY_RATE_LIMIT_PER_MINUTE;
   errors = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -51,7 +52,37 @@ beforeEach(() => {
   recordLearningEvents.mockReset().mockResolvedValue({ ok: true, recorded: 2, duplicates: 0 });
 });
 
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
 describe("markMockExam", () => {
+  it.each(["shadow", "ai", "uncertain"])("uses the appropriate grade and learning event in %s mode", async scenario => {
+    vi.stubEnv("AI_MOCK_GRADING_MODE", scenario === "shadow" ? "shadow" : undefined);
+    vi.stubEnv("DEEPSEEK_API_KEY", "fixture-key");
+    db.mockExam.findFirst.mockResolvedValue(exam({ questions: [question(1), question(2, { answer: "B" }), question(3, { groupId: null }), question(4, { answer: null })] }));
+    db.answerKey.findMany.mockResolvedValue([
+      { groupId: "group-1", keyPoints: ["secret answer"], explanation: "" },
+      { groupId: "group-2", keyPoints: ["Correct option: B"], explanation: "" },
+      { groupId: "group-4", keyPoints: ["key point"], explanation: "" },
+    ]);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      grades: [{ position: 1, verdicts: [{ point: 1, verdict: scenario === "uncertain" ? "uncertain" : "not_met", quote: "", reason: "The rubric point was not established." }] }],
+    }) } }] })));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await markMockExam("student-1", "mock-1");
+    const aiSaved = scenario === "ai";
+    expect(result).toMatchObject({ ok: true, counts: { CORRECT: aiSaved ? 1 : 2, INCORRECT: aiSaved ? 1 : 0, NO_KEY: 1, UNANSWERED: 1 } });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    const input = JSON.parse(body.messages[1].content.split("\n")[1]);
+    expect(input).toEqual({ items: [{ position: 1, question: "Written question?", answer: "secret answer text", rubric: { keyPoints: ["secret answer"], explanation: "" } }] });
+    const rows = JSON.parse(tx.$executeRaw.mock.calls[0][2]);
+    expect(rows[0].outcome).toBe(aiSaved ? "INCORRECT" : "CORRECT");
+    if (scenario === "uncertain") expect(rows[0].feedback).toContain("flagged this answer as uncertain");
+    if (aiSaved) expect(rows[0].feedback).toContain("AI rubric assessment");
+    expect(recordLearningEvents.mock.calls[0][2][0]).toMatchObject({ questionId: "q-1", correct: !aiSaved });
+    expect(logged().find(item => item.event === "mock_exam_marked")).toMatchObject({ aiDifferences: scenario === "uncertain" ? "0" : "1" });
+  });
+
   it("marks against the keys of this course's groups, claims the exam once, and records events for keyed questions only", async () => {
     const result = await markMockExam("student-1", "mock-1");
     expect(result).toEqual({ ok: true, marked: true, counts: { CORRECT: 1, PARTIAL: 0, INCORRECT: 1, UNANSWERED: 0, NO_KEY: 1 }, eventsRecorded: 2, eventsSkipped: 0 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { QuestionPdfPreview } from "@/components/question-pdf-preview";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
@@ -65,7 +66,7 @@ export default async function MockResultsPage({ params, searchParams }: {
       <h2 id="missed">What you missed</h2>
       {report.missed.length ? <ol className="list question-list">{report.missed.map(question => <li className="card" key={question.id} data-missed={question.position}>
         <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""} · {OUTCOME_LABELS[question.outcome!]}</span>
-        <p style={{ whiteSpace: "pre-wrap" }}>{question.text}</p>
+        {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p style={{ whiteSpace: "pre-wrap" }}>{question.text}</p>}
         <p className="muted">Missed: {question.missedPoints.map(point => `"${point}"`).join("; ")}</p>
         {question.feedback && <p style={{ whiteSpace: "pre-wrap" }}>{question.feedback}</p>}
         <div id={`feedback-${question.id}`}>

@@ -14,12 +14,16 @@ export default defineConfig({
     // A production build serves every page precompiled. `next dev` compiles each page on its first request, which can
     // outlast the 5-second waits after a navigation while several workers hit a fresh server.
     command: fakeAi ? "npx next start --port 3000" : "npm run build && npx next start --port 3000",
-    env: fakeAi ? {
-      NODE_OPTIONS: `--require "${resolve("tests/fixtures/redirect-deepseek.cjs").replaceAll("\\", "/")}"`,
-      DEEPSEEK_API_KEY: fakeKey,
-      AI_PRACTICE_GENERATION_ENABLED: "true",
-      AI_MOCK_FEEDBACK_ENABLED: "true",
-    } : undefined,
+    env: {
+      AI_EXAM_PIPELINE_ENABLED: "false",
+      AI_MOCK_GRADING_MODE: "keyword",
+      ...(fakeAi && {
+        NODE_OPTIONS: `--require "${resolve("tests/fixtures/redirect-deepseek.cjs").replaceAll("\\", "/")}"`,
+        DEEPSEEK_API_KEY: fakeKey,
+        AI_PRACTICE_GENERATION_ENABLED: "true",
+        AI_MOCK_FEEDBACK_ENABLED: "true",
+      }),
+    },
     url: "http://127.0.0.1:3000",
     // Locally, a server already on port 3000 (for example `npm run dev`) is reused instead; CI always builds.
     reuseExistingServer: !ci && !fakeAi,

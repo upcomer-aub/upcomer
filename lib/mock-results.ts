@@ -40,8 +40,9 @@ export async function getMockResults(userId: string, mockExamId: string): Promis
         exam = await getMockExam(userId, mockExamId, true);
         if (!exam?.markedAt) return { ok: false, error: "not_marked" };
       }
-      const questions = exam.questions.map(({ id, position, topic, text, outcome, matchedPoints, missedPoints, feedback, answer, aiExplanations }) => ({
+      const questions = exam.questions.map(({ id, position, topic, text, outcome, matchedPoints, missedPoints, feedback, answer, aiExplanations, sourcePreview }) => ({
         id, position, topic, text, outcome, matchedPoints, missedPoints, feedback,
+        ...(sourcePreview && { sourcePreview }),
         aiFeedbackEligible: eligibleForAiFeedback({ answer, outcome, missedPoints }),
         aiExplanation: aiExplanations?.[0]?.explanation,
       }));

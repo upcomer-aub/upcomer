@@ -75,7 +75,8 @@ export async function readExamBlocks(bytes: Uint8Array) {
       let firstY = 0;
       let bounds: PdfQuestionRegion | undefined;
       const close = () => {
-        if (line.trim()) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text: line.trim(), bounds });
+        const text = line.replaceAll("\u0000", "").trim();
+        if (text) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text, bounds });
         line = "";
         bounds = undefined;
       };

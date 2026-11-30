@@ -76,8 +76,10 @@ function validate(content: string, papers: AiExamPaper[]): ReturnType<AiPrompt<A
     normalizedText: group.key, text: cleanQuestionText(group.occurrences[group.representative].text), reworded: [],
     questions: group.occurrences.map(occurrence => ({ id: occurrence.blockIds[0], number: 0, fileId: occurrence.paperId, text: occurrence.text, year: sources.get(occurrence.paperId)!.year })),
   })));
-  if (ranked.some((group, index) => group.normalizedText !== groups[index].key)) return fail("invalid_rank_order");
-  return { ok: true, value: groups };
+  const byKey = new Map(ranked.map(group => [group.normalizedText, group]));
+  if (ranked.some((group, index) => group.paperCount !== groups[index].paperCount || group.latestYear !== byKey.get(groups[index].key)?.latestYear)) return fail("invalid_rank_order");
+  const submitted = new Map(groups.map(group => [group.key, group]));
+  return { ok: true, value: ranked.map(group => ({ ...submitted.get(group.normalizedText)!, rank: group.rank })) };
 }
 
 export const examBankPrompt: AiPrompt<AiExamPaper[], ExamGroup[]> = {

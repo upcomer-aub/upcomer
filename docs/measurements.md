@@ -53,3 +53,13 @@ The Postgres versions differ: live is 18 and `perf` must be 18, while the CI tes
 | `lib/timing.ts` | `timed()`: one log line per timed operation, `slow_operation` above 1 s |
 
 The two runners always start their own server on `127.0.0.1:3000`, so they cannot measure `perf` as they are.
+
+## Test coverage
+
+Coverage is the share of code that the automated tests run. It shows code no test reaches; it does not show that a test checks the right thing.
+
+- **Collected by** the unit tests () and the integration tests on CI's Postgres (), with .  reports lines, branches, functions and statements per suite, per layer and per feature (). CI writes the table to the job summary and keeps the HTML reports as artifacts.
+- **Combined** means run by either suite. It is published only when both suites mapped every file the same way; otherwise the suites are reported separately, with the reason.
+- **Included:** , , , ,  ( and ). A file no test loads counts as 0%.
+- **Excluded:** type declarations (), the generated Prisma client, configuration files, tests,  (schema, seeds), , , , CSS and fonts.
+- **E2E tests** are not instrumented. They are reported as a table of features and the Playwright specs that exercise them.

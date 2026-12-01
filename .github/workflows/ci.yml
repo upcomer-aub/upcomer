@@ -39,7 +39,15 @@ jobs:
       - run: npx prisma generate
       - run: npm run lint
       - run: npx tsc --noEmit
-      - run: npm test
+      # npm test with coverage, so the suite runs once.
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-unit
+          path: coverage/unit
+          if-no-files-found: ignore
+          retention-days: 14
       # US-93: grouping and ranking accuracy on the committed evaluation set; fails if it drops below the baseline.
       - run: npm run eval:grouping
       - run: npm run build
@@ -85,7 +93,14 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm run db:seed
       # Integration tests (US-74, US-92) against this run's database.
-      - run: npm run test:integration
+      - run: npm run test:integration:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-integration
+          path: coverage/integration
+          if-no-files-found: ignore
+          retention-days: 14
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run test:e2e -- shared-ai.spec.ts
@@ -100,3 +115,33 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Unit and integration coverage in one table, per layer and per feature. The HTML reports are in the two artifacts above.
+  coverage:
+    name: coverage
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-unit
+          path: coverage/unit
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-integration
+          path: coverage/integration
+      - run: npm run coverage:summary
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-summary
+          path: coverage/summary.json
+          retention-days: 30

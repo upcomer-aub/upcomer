@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
-import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./tests/coverage/areas";
+import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./tests/coverage-report/areas";
 
 // Integration tests: real services and a real, migrated database (DATABASE_URL); only the session is faked.
 // They run apart from `npm test`, one file at a time, so the unit tests never need a database.

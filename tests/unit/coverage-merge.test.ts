@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { areaOf, layerOf } from "../coverage/areas";
-import { fileTotals, leastTested, merge, percent, relativePaths, report, type FileCoverage } from "../coverage/merge";
+import { areaOf, layerOf } from "../coverage-report/areas";
+import { fileTotals, leastTested, merge, percent, relativePaths, report, type FileCoverage } from "../coverage-report/merge";
 
 const range = (line: number) => ({ start: { line, column: 0 }, end: { line, column: 9 } });
 const file = (hits: { s: number[]; f: number[]; b: number[][] }, firstLine = 1): FileCoverage => ({

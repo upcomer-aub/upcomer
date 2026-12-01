@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
-import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./tests/coverage/areas";
+import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./tests/coverage-report/areas";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname) } },

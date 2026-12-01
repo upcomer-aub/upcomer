@@ -10,7 +10,7 @@
     "test:e2e": "playwright test",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:integration:coverage": "vitest run --config vitest.integration.config.ts --coverage",
-    "coverage:summary": "tsx tests/coverage/summarize.ts",
+    "coverage:summary": "tsx tests/coverage-report/summarize.ts",
     "reliability": "tsx tests/reliability/run.ts",
     "load": "tsx tests/load/run.ts",
     "eval:grouping": "tsx eval/run-grouping.ts",

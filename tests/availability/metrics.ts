@@ -1,3 +1,5 @@
+import { percentile } from "../../lib/metrics/percentile";
+
 // Availability and reliability numbers for `npm run availability` (tests/availability/run.ts). Pure functions, unit tested.
 //
 // Availability = successful requests / total requests, per API. A request fails availability when it times out, the connection
@@ -18,7 +20,7 @@ export type ApiStats = {
   errorTypes: Partial<Record<Outcome, number>>; examples: string[];
 };
 
-export const percentile = (sorted: number[], fraction: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))] ?? 0;
+export { percentile };
 const ratio = (part: number, whole: number) => (whole === 0 ? 1 : part / whole);
 
 // Classifies one reply. `expected` lists the statuses the API gives for this request; `correct` checks the body when it is one.

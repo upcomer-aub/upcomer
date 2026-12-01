@@ -175,7 +175,9 @@ type LogEvent =
   | "answer_key_rate_limited"
   | "answer_key_save_failed"
   | "mock_results_rate_limited"
-  | "mock_results_retrieval_failed";
+  | "mock_results_retrieval_failed"
+  | "health_check_failed"
+  | "metrics_save_failed";
 
 
 export type { LogEvent };
@@ -405,6 +407,9 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   // Mohammed Al-Haiqi (Sprint 4): the mock exam results report (US-50). IDs only.
   mock_results_rate_limited: "warn",
   mock_results_retrieval_failed: "error",
+  // Mohammed Al-Haiqi (Task 4): measurements. Which dependency failed, or the error type, only.
+  health_check_failed: "error",
+  metrics_save_failed: "error",
 
 };
 

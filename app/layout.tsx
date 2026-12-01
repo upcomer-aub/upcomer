@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { WebVitals } from "@/components/web-vitals";
 import { getCurrentUser } from "@/lib/auth";
 import { logOutAction } from "@/lib/auth-actions";
 import "./globals.css";
@@ -37,5 +38,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </nav>
       <ThemeToggle />
     </div>
-  </div></header><main className="container">{children}</main></body></html>;
+  </div></header><main className="container">{children}</main><WebVitals /></body></html>;
 }

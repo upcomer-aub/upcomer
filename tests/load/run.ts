@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { percentile } from "../../lib/metrics/percentile";
 import type { LoadContext, Scenario } from "./scenario";
 
 // Load test: how many users at the same time the app serves within the 1 s response target.
@@ -30,8 +31,6 @@ type StageResult = {
   latency: { average: number; p50: number; p90: number; p99: number; max: number };
   passed: boolean; serverTimings: OperationStats[];
 };
-
-const percentile = (sorted: number[], fraction: number) => sorted[Math.min(sorted.length - 1, Math.ceil(fraction * sorted.length) - 1)] ?? 0;
 
 // The server prints one "operation_timed" JSON line per timed operation (lib/timing.ts); these are the server's own timings.
 function serverTimings(logText: string): OperationStats[] {

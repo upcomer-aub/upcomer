@@ -893,3 +893,65 @@ model AnswerKey {
 
   @@index([courseId])
 }
+
+// Task 4: measurements (docs/measurements.md). Added in migration 20261201000000_measurements; rows are deleted after 30
+// days (UserActivity after one). No table holds an address, an email, typed text, or a query's values.
+
+// One route's requests in one minute, as one server process saw them. `buckets` is the histogram that merges minutes.
+model MetricMinute {
+  minute     DateTime
+  route      String
+  instanceId String
+  count      Int
+  errors     Int
+  p50        Float
+  p95        Float
+  p99        Float
+  max        Float
+  buckets    Int[]
+
+  @@id([minute, route, instanceId])
+}
+
+// The app's own check, once a minute. A minute with no row counts as down.
+model HealthCheck {
+  minute     DateTime
+  instanceId String
+  ok         Boolean
+  failed     String?
+  databaseMs Int?
+
+  @@id([minute, instanceId])
+}
+
+// When a student was last seen. No relation: a deleted user must not fail the batch.
+model UserActivity {
+  userId     String   @id
+  lastSeenAt DateTime
+
+  @@index([lastSeenAt])
+}
+
+// Queries over 200 ms, by operation and table only.
+model SlowQueryMinute {
+  minute     DateTime
+  operation  String
+  table      String
+  instanceId String
+  count      Int
+  totalMs    Float
+  maxMs      Float
+
+  @@id([minute, operation, table, instanceId])
+}
+
+// A page experience number one browser reported (LCP, INP or CLS) for a route template.
+model WebVital {
+  id        String   @id @default(cuid())
+  page      String
+  metric    String
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

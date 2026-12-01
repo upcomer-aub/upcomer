@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import { logError } from "@/lib/logger";
+import { markActive } from "@/lib/metrics/state";
 import { SESSION_COOKIE, SESSION_TTL_MS, safeNext } from "@/lib/session-cookie";
 
 export { SESSION_COOKIE, SESSION_TTL_DAYS, SESSION_TTL_MS, safeNext } from "@/lib/session-cookie";
@@ -108,6 +109,7 @@ export async function getCurrentUser(): Promise<User | null> {
       await db.session.deleteMany({ where: { id: session.id } });
       return null;
     }
+    markActive(session.user);
     return session.user;
   } catch (error) {
     logError("session_validation_failed", { reason: "db_error", errorType: errorType(error) });

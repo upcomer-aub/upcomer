@@ -6,7 +6,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ db: { courseFile: mocks.file, $transaction: mocks.transaction } }));
 vi.mock("node:fs/promises", () => ({ mkdir: mocks.mkdir, realpath: mocks.realpath, writeFile: mocks.write, open: mocks.open, unlink: mocks.unlink }));
-vi.mock("@/lib/exam-extraction", () => ({ extractExamQuestions: vi.fn().mockResolvedValue(["A replacement question."]) }));
+vi.mock("@/lib/exam-extraction", () => ({
+  extractExamQuestions: vi.fn().mockResolvedValue(["A replacement question."]),
+  extractExamQuestionsWithRegions: vi.fn().mockResolvedValue([{ text: "A replacement question.", sourceRegions: [] }]),
+}));
 vi.mock("@/lib/question-bank", () => ({ regroupCourseInTransaction: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logError: mocks.log }));
 import { manageFile } from "@/lib/file-management";

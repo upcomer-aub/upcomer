@@ -214,8 +214,10 @@ describe("US-73: replacing or removing a file leaves no stale links or wrong ran
       operation: "replace", fileName: "new.pdf", bytes: textPdf([["1. Compare link state routing with distance vector routing in large networks."]]),
     });
     expect(result).toMatchObject({ ok: true });
-    const questions = await db.question.findMany({ where: { fileId: file.id }, select: { text: true } });
+    const questions = await db.question.findMany({ where: { fileId: file.id }, select: { text: true, sourceRegions: true } });
     expect(questions.map(question => question.text).join(" ")).toContain("link state");
+    // The replacement's questions keep where they are on the page, for their screenshots.
+    expect(questions.every(question => Array.isArray(question.sourceRegions) && question.sourceRegions.length > 0)).toBe(true);
     expect(questions.map(question => question.text).join(" ")).not.toContain("count to infinity");
     const exam = await getConsolidatedExam(ids.courseA);
     expect(exam.questions.some(question => question.text.includes("count to infinity"))).toBe(false);

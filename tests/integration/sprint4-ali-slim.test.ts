@@ -6,12 +6,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const fault = vi.hoisted(() => ({ regroup: false, pauseNextExtraction: null as (() => Promise<void>) | null }));
 vi.mock("@/lib/exam-extraction", async importOriginal => {
   const real = await importOriginal<typeof import("@/lib/exam-extraction")>();
-  return { ...real, extractExamQuestions: async (...args: Parameters<typeof real.extractExamQuestions>) => {
+  // The next extraction, by either function, waits for the test (one-shot). Processing and replacement use the
+  // region-aware one.
+  const paused = <A extends unknown[], R>(extract: (...args: A) => Promise<R>) => async (...args: A) => {
     const pause = fault.pauseNextExtraction;
     fault.pauseNextExtraction = null;
     if (pause) await pause();
-    return real.extractExamQuestions(...args);
-  } };
+    return extract(...args);
+  };
+  return { ...real, extractExamQuestions: paused(real.extractExamQuestions), extractExamQuestionsWithRegions: paused(real.extractExamQuestionsWithRegions) };
 });
 vi.mock("@/lib/question-bank", async importOriginal => {
   const real = await importOriginal<typeof import("@/lib/question-bank")>();

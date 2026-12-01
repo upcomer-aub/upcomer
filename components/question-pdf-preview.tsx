@@ -18,7 +18,7 @@ function SourceImage({ src, text, width, height }: { src: string; text: string; 
 export function QuestionPdfPreview({ preview, text }: { preview: QuestionPreview; text: string }) {
   return <div className={styles.preview} data-question-preview>
     {preview.regions.map((region, index) => <SourceImage key={`${preview.questionId}:${region.page}`} src={`/question-previews/${encodeURIComponent(preview.questionId)}/${index + 1}`}
-      width={Math.ceil(2 * (region.right - region.left + 16))} height={Math.ceil(2 * (region.bottom - region.top + 10))}
+      width={Math.ceil(2 * (region.right - region.left + 8))} height={Math.ceil(2 * (region.bottom - region.top + 10))}
       text={index === 0 ? text : `Question continued on PDF page ${region.page}`} />)}
     <p className="muted"><a href={`/files/${encodeURIComponent(preview.fileId)}#page=${preview.regions[0].page}`} target="_blank" rel="noopener noreferrer">Open original PDF at page {preview.regions[0].page}</a></p>
     <details><summary>Extracted text</summary><p className={styles.extracted}>{text}</p></details>

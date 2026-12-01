@@ -19,8 +19,11 @@ function assemble(objects: string[]) {
   return new Uint8Array(Buffer.from(output, "latin1"));
 }
 
-// Each page is a list of text items; each item is drawn where it says.
-export function layoutPdf(pages: TextItem[][]) {
+// A filled dark rectangle, standing in for a figure or diagram (drawn, not text). PDF units, bottom-left origin.
+export type Figure = { page: number; x: number; y: number; width: number; height: number };
+
+// Each page is a list of text items; each item is drawn where it says. `figures` adds drawn shapes (1-based page).
+export function layoutPdf(pages: TextItem[][], figures: Figure[] = []) {
   const pageIds = pages.map((_, index) => 4 + index * 2);
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -28,7 +31,8 @@ export function layoutPdf(pages: TextItem[][]) {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
   for (const [index, items] of pages.entries()) {
-    const stream = ["BT", "/F1 11 Tf", ...items.flatMap(item => [`1 0 0 1 ${item.x} ${item.y} Tm`, `(${escape(item.text)}) Tj`]), "ET"].join("\n");
+    const shapes = figures.filter(figure => figure.page === index + 1).map(figure => `0.2 g ${figure.x} ${figure.y} ${figure.width} ${figure.height} re f`);
+    const stream = [...shapes, "BT", "/F1 11 Tf", ...items.flatMap(item => [`1 0 0 1 ${item.x} ${item.y} Tm`, `(${escape(item.text)}) Tj`]), "ET"].join("\n");
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[index] + 1} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,

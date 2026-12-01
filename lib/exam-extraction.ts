@@ -1,5 +1,6 @@
 import { cleanExtractedQuestion, isExamBoilerplate, isInstructionHeading, isUsableQuestion } from "@/lib/question-content";
-import type { PdfQuestionRegion } from "@/lib/question-preview";
+import { pdfQuestionRegions, type LayoutBlock, type PdfQuestionRegion } from "@/lib/question-preview";
+import { trimQuestionRegions } from "@/lib/question-regions";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export type ExtractionReason = "no_text" | "no_questions" | "unreadable_pdf" | "unsupported_type";
@@ -24,18 +25,23 @@ export const isPageFurniture = (line: string) =>
 const SECTION_HEADING = /^(?:(?:part|section)\s+(?:[a-z]|[ivx]{1,4}|\d{1,2})\s*(?:[:.(-].*)?|questions|problems|exercises)\s*:?$/i;
 const questionNumber = (line: string) => Number(/^(?:Q(?:uestion)?\s*)?\(?(\d{1,3})/i.exec(line)?.[1]);
 
-export function questionsFromLines(lines: string[]) {
-  const questions: string[] = [];
+// Splits the lines of an exam into questions. Each question keeps the items its lines came from, so a caller that read
+// the lines from a PDF knows which blocks (and where on the page) each question is (its screenshot).
+function segmentQuestions<T>(items: T[], textOf: (item: T) => string) {
+  type Question = { text: string; items: T[] };
+  const questions: Question[] = [];
   // Numbered items under an "Instructions" heading are rules, not questions, once a section heading or numbering that
   // restarts at 1 shows the questions have begun. If neither comes, they were the questions after all.
-  let held: string[] | null = null;
-  let current: string[] = [];
+  let held: Question[] | null = null;
+  let current: Array<{ line: string; item: T }> = [];
   const close = () => {
-    const text = cleanExtractedQuestion(current.join("\n"));
-    if (isUsableQuestion({ text })) (held ?? questions).push(text);
+    const text = cleanExtractedQuestion(current.map(entry => entry.line).join("\n"));
+    if (isUsableQuestion({ text })) (held ?? questions).push({ text, items: current.map(entry => entry.item) });
     current = [];
   };
-  for (const line of lines.map(line => line.trim()).filter(Boolean)) {
+  for (const item of items) {
+    const line = textOf(item).trim();
+    if (!line) continue;
     if (isPageFurniture(line)) continue;
     if (isInstructionHeading(line)) {
       close();
@@ -49,9 +55,9 @@ export function questionsFromLines(lines: string[]) {
     } else if (QUESTION_START.test(line)) {
       close();
       if (held?.length && questionNumber(line) === 1) held = null;
-      current = [line];
+      current = [{ line, item }];
     } else if (current.length) {
-      current.push(line);
+      current.push({ line, item });
     }
   }
   close();
@@ -59,12 +65,21 @@ export function questionsFromLines(lines: string[]) {
   return questions;
 }
 
+export function questionsFromLines(lines: string[]) {
+  return segmentQuestions(lines, line => line).map(question => question.text);
+}
+
+// The questions of a PDF's blocks, each with the IDs of the blocks it came from.
+export function questionsFromBlocks(blocks: LayoutBlock[]) {
+  return segmentQuestions(blocks, block => block.text).map(question => ({ text: question.text, blockIds: question.items.map(block => block.id) }));
+}
+
 export async function readExamBlocks(bytes: Uint8Array) {
   let task: ReturnType<typeof getDocument> | undefined;
   try {
     task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
     const document = await task.promise;
-    const blocks: Array<{ id: string; page: number; x: number; y: number; text: string; bounds?: PdfQuestionRegion }> = [];
+    const blocks: Array<{ id: string; page: number; x: number; y: number; text: string; bounds?: PdfQuestionRegion; pageHeight: number; pageWidth: number }> = [];
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const viewport = page.getViewport({ scale: 1 });
@@ -76,7 +91,7 @@ export async function readExamBlocks(bytes: Uint8Array) {
       let bounds: PdfQuestionRegion | undefined;
       const close = () => {
         const text = line.replaceAll("\u0000", "").trim();
-        if (text) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text, bounds });
+        if (text) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text, bounds, pageHeight: viewport.height, pageWidth: viewport.width });
         line = "";
         bounds = undefined;
       };
@@ -123,4 +138,14 @@ export async function extractExamQuestions(bytes: Uint8Array) {
   const questions = questionsFromLines((await readExamBlocks(bytes)).map(block => block.text));
   if (!questions.length) throw new ExtractionError("no_questions");
   return questions;
+}
+
+// The questions of a PDF with the part of the page each one covers (its screenshot), trimmed to the ink. A question
+// whose lines have no position (a scanned page has no text at all) gets no regions and is shown as text.
+export async function extractExamQuestionsWithRegions(bytes: Uint8Array) {
+  const blocks = await readExamBlocks(bytes);
+  const questions = questionsFromBlocks(blocks);
+  if (!questions.length) throw new ExtractionError("no_questions");
+  const regions = await trimQuestionRegions(bytes, questions.map(question => pdfQuestionRegions(blocks, question.blockIds, isPageFurniture)));
+  return questions.map((question, index) => ({ text: question.text, sourceRegions: regions[index] }));
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConsolidatedExamView } from "@/components/consolidated-exam";
 import { requestAiExamBank, type AiExamPaper } from "@/lib/ai-exam-prompt";
 import { fullQuestionText } from "@/lib/consolidated-exam";
-import { readExamBlocks } from "@/lib/exam-extraction";
+import { isPageFurniture, readExamBlocks } from "@/lib/exam-extraction";
 import { normalizeQuestionText } from "@/lib/question-grouping";
 import { pdfQuestionRegions } from "@/lib/question-preview";
 import { textPdf } from "@/tests/integration/fixtures/pdf";
@@ -78,7 +78,7 @@ describe("AI exam extraction and ranking", () => {
     expect(displayed.find(text => text.startsWith("Suppose f ( x ) is infinitely"))).toMatch(/f\s*′′[\s\S]*Then f \(2\) is equal to/);
     const math = result.value.flatMap(group => group.occurrences).find(item => item.text.startsWith("Question 8"))!;
     const answer = quiz.blocks.find(block => block.page === 8 && /^Answer\s*:/i.test(block.text));
-    const regions = pdfQuestionRegions(quiz.blocks, math.blockIds, math.text);
+    const regions = pdfQuestionRegions(quiz.blocks, math.blockIds, isPageFurniture);
     expect(regions).toMatchObject([{ page: 8 }]);
     expect(answer?.bounds?.top).toBeGreaterThan(regions[0].bottom + 5);
     const tier = "VERY_LIKELY" as const;

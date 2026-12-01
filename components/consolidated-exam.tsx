@@ -7,6 +7,7 @@ import { QuestionPdfPreview } from "@/components/question-pdf-preview";
 import { MarkDoneForm } from "./mark-done";
 import { ReportQuestionForm } from "./report-question";
 import styles from "./consolidated-exam.module.css";
+import paper from "./question-paper.module.css";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -44,7 +45,7 @@ type WalkthroughTarget = { courseId: string; only?: ReadonlySet<string> | null }
 function Question({ question, report, progress, walkthrough }: { question: ExamQuestion; report: ReportTarget; progress?: ProgressTarget; walkthrough?: WalkthroughTarget }) {
   return <li className="card" id={`question-${question.position}`} data-tier={question.tier}>
     <span className="eyebrow">Question {question.position}{" "}<span className={`${styles.badge} ${styles[question.tier]}`}>{TIER_LABELS[question.tier]}</span></span>
-    {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={styles.text}>{question.text}</p>}
+    {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={paper.paper}>{question.text}</p>}
     <p className="muted">Appeared in {question.paperCount} of {plural(question.totalPapers, "paper")}</p>
     {question.priorityExplanation && <details><summary>Why this priority?</summary><p className="muted">{question.priorityExplanation}</p></details>}
     <details className={styles.sources}>

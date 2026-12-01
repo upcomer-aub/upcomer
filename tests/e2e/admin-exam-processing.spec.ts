@@ -69,7 +69,8 @@ test("a typed exam shows as completed, without a Retry button, and its questions
   await expect(card(page, titles.typed)).toContainText("Status: Completed");
   await expect(card(page, titles.typed).getByRole("button", { name: "Retry" })).toHaveCount(0);
   await page.goto(`/courses/${courseId}/exam`);
-  for (const text of ["Define latency.", "Define jitter.", "Define throughput."]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+  // Each question shows as a screenshot of the PDF, named by its text.
+  for (const text of ["Define latency.", "Define jitter.", "Define throughput."]) await expect(page.getByRole("img", { name: text, exact: true })).toBeVisible();
 });
 
 test("after the file is fixed, Retry processes it and its questions reach the ordered exam", async ({ page }) => {
@@ -85,7 +86,7 @@ test("after the file is fixed, Retry processes it and its questions reach the or
   expect((await db.fileProcessingRun.findMany({ where: { fileId: file.id }, orderBy: { createdAt: "asc" } })).map(run => run.status)).toEqual(["FAILED", "SUCCEEDED"]);
 
   await page.goto(`/courses/${courseId}/exam`);
-  await expect(page.getByText("Explain ARP.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Explain ARP.", exact: true })).toBeVisible();
   // "Define latency." is now in both papers.
   await expect(page.getByText("2 of 2 papers").first()).toBeVisible();
 });

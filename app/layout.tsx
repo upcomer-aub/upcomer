@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentUser } from "@/lib/auth";
@@ -8,15 +8,26 @@ import "./globals.css";
 
 export const metadata: Metadata = { title: "Upcomer", description: "Your course resources in one place" };
 
-// Self-hosted at build time; the metrics-matched fallback avoids layout shift while it loads.
-const sans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap", variable: "--font-jakarta" });
+// Plus Jakarta Sans, latin, from app/fonts (SIL Open Font License, app/fonts/OFL.txt), so the build never fetches Google
+// Fonts. The metrics-matched fallback avoids layout shift while it loads.
+const plusJakartaSans = localFont({
+  src: [
+    { path: "./fonts/PlusJakartaSans-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/PlusJakartaSans-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/PlusJakartaSans-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/PlusJakartaSans-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/PlusJakartaSans-800.woff2", weight: "800", style: "normal" },
+  ],
+  display: "swap",
+  variable: "--font-jakarta",
+});
 
 // Runs before first paint: applies a stored light/dark choice. Without one, CSS follows the device setting.
 const themeScript = `try{var t=localStorage.getItem("upcomer-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await getCurrentUser();
-  return <html lang="en" className={sans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body><header className="site-header"><div className="site-header-inner">
+  return <html lang="en" className={plusJakartaSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body><header className="site-header"><div className="site-header-inner">
     <Link className="brand" href="/">Upcomer</Link>
     <div className="header-actions">
       <nav className="site-nav" aria-label="Account">

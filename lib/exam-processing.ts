@@ -1,9 +1,10 @@
 import { FileCategory, FileStatus, ProcessingStage, ProcessingStatus, type Prisma } from "@prisma/client";
 import { AiExamBankError, aiExamPipelineEnabled, applyAiExamBank, assertAiExamSnapshot, prepareAiExamBank } from "@/lib/ai-exam-bank";
 import { db } from "@/lib/db";
-import { ExtractionError, extractExamQuestions } from "@/lib/exam-extraction";
+import { ExtractionError, extractExamQuestionsWithRegions } from "@/lib/exam-extraction";
 import { FileUnavailableError, getOriginalFile } from "@/lib/files";
 import { logError } from "@/lib/logger";
+import { fillCourseSourceRegions } from "@/lib/question-preview-backfill";
 import { rebuildQuestionBank, regroupCourseInTransaction } from "@/lib/question-bank";
 
 const REASONS: Record<string, string> = {
@@ -99,6 +100,8 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
         await tx.fileProcessingRun.update({ where: { id: run.id }, data: { stage, status: ProcessingStatus.SUCCEEDED } });
       }, { timeout: 30_000 });
       const questionCount = prepared.questionCount ?? 0;
+      // Questions kept from earlier runs that still have no screenshot get one (best effort).
+      await fillCourseSourceRegions(file.courseId);
       logError("exam_processing_completed", { ...context, questionCount: String(questionCount), durationMs: String(Math.round(performance.now() - started)) });
       return { ok: true as const, runId: run.id, questionCount };
     }
@@ -107,11 +110,12 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
     if (!questionCount) {
       if (file.mimeType !== "application/pdf") throw new ExtractionError("unsupported_type");
       const { bytes } = await getOriginalFile(fileId, { id: "", role: "ADMIN" });
-      const questions = await extractExamQuestions(bytes);
+      // Each question keeps the part of the PDF it covers, for its screenshot.
+      const questions = await extractExamQuestionsWithRegions(bytes);
       await db.$transaction(async tx => {
         await assertCurrentProcessing(tx, file, run.id);
         await tx.question.deleteMany({ where: { fileId } });
-        await tx.question.createMany({ data: questions.map((text, index) => ({ fileId, number: index + 1, text })) });
+        await tx.question.createMany({ data: questions.map(({ text, sourceRegions }, index) => ({ fileId, number: index + 1, text, ...(sourceRegions.length && { sourceRegions }) })) });
       });
       questionCount = questions.length;
     }
@@ -126,6 +130,8 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
       await assertCurrentProcessing(tx, file, run.id);
       await tx.fileProcessingRun.update({ where: { id: run.id }, data: { status: ProcessingStatus.SUCCEEDED } });
     });
+    // Older rows of this course that still have no screenshot get one (best effort).
+    await fillCourseSourceRegions(file.courseId);
     logError("exam_processing_completed", { ...context, questionCount: String(questionCount), durationMs: String(Math.round(performance.now() - started)) });
     return { ok: true as const, runId: run.id, questionCount };
   } catch (error) {

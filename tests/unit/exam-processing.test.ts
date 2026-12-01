@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   file: { findUnique: vi.fn(), findMany: vi.fn() },
   run: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
   countQuestions: vi.fn(), deleteQuestions: vi.fn(), createQuestions: vi.fn(), transaction: vi.fn(), lock: vi.fn(),
-  getOriginalFile: vi.fn(), extract: vi.fn(), readBlocks: vi.fn(), rebuild: vi.fn(), regroup: vi.fn(), assign: vi.fn(), log: vi.fn(),
+  getOriginalFile: vi.fn(), extract: vi.fn(), readBlocks: vi.fn(), rebuild: vi.fn(), regroup: vi.fn(), assign: vi.fn(), log: vi.fn(), fillRegions: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: {
   courseFile: mocks.file, fileProcessingRun: mocks.run,
@@ -13,6 +13,10 @@ vi.mock("@/lib/db", () => ({ db: {
 vi.mock("@/lib/files", () => ({ getOriginalFile: mocks.getOriginalFile, FileUnavailableError: class FileUnavailableError extends Error {} }));
 vi.mock("@/lib/exam-extraction", () => ({
   extractExamQuestions: mocks.extract,
+  // The extracted questions with their screenshot regions: a string has none; an object gives its own.
+  extractExamQuestionsWithRegions: async (bytes: Uint8Array) => ((await mocks.extract(bytes)) as Array<string | { text: string; sourceRegions: unknown[] }>)
+    .map(item => (typeof item === "string" ? { text: item, sourceRegions: [] } : item)),
+  isPageFurniture: () => false,
   readExamBlocks: mocks.readBlocks,
   ExtractionError: class ExtractionError extends Error { constructor(public reason: string) { super(reason); } },
 }));
@@ -21,6 +25,9 @@ vi.mock("@/lib/question-bank", () => ({
   courseExams: (courseId: string) => ({ courseId, category: "EXAM", status: "PUBLISHED" }),
 }));
 vi.mock("@/lib/logger", () => ({ logError: mocks.log }));
+vi.mock("@/lib/question-preview-backfill", () => ({ fillCourseSourceRegions: mocks.fillRegions }));
+// Trimming renders PDFs; these tests use made-up bytes, so regions are kept as computed.
+vi.mock("@/lib/question-regions", () => ({ trimQuestionRegions: async (_bytes: Uint8Array, regions: unknown[][]) => regions }));
 import { ExtractionError } from "@/lib/exam-extraction";
 import { aiExamPipelineEnabled } from "@/lib/ai-exam-bank";
 import { FileUnavailableError } from "@/lib/files";
@@ -29,7 +36,7 @@ import { canRetryRun, getExamProcessingRuns, processExamFile, retryFailedExam } 
 beforeEach(() => {
   for (const mock of [mocks.file.findUnique, mocks.file.findMany, mocks.run.create, mocks.run.update, mocks.run.updateMany, mocks.run.findFirst,
     mocks.countQuestions, mocks.deleteQuestions, mocks.createQuestions, mocks.transaction, mocks.lock, mocks.getOriginalFile, mocks.extract,
-    mocks.readBlocks, mocks.rebuild, mocks.regroup, mocks.assign, mocks.log]) mock.mockReset();
+    mocks.readBlocks, mocks.rebuild, mocks.regroup, mocks.assign, mocks.log, mocks.fillRegions]) mock.mockReset();
   mocks.file.findUnique.mockResolvedValue({ id: "file-a", courseId: "course-a", category: "EXAM", status: "PUBLISHED", mimeType: "application/pdf", storageKey: "exams/file-a.pdf", updatedAt: new Date("2026-01-01") });
   mocks.run.create.mockImplementation(async () => {
     mocks.run.findFirst.mockResolvedValue({ id: "run-a", status: "RUNNING" });
@@ -123,6 +130,17 @@ describe("exam processing and retry", () => {
     ] });
     expect(mocks.rebuild).toHaveBeenCalledWith("course-a");
     expect(mocks.run.update).toHaveBeenLastCalledWith({ where: { id: "run-a" }, data: { status: "SUCCEEDED" } });
+    // The course's older questions without a screenshot get one after a successful run.
+    expect(mocks.fillRegions).toHaveBeenCalledWith("course-a");
+  });
+  it("stores each question's screenshot regions with it, and none for a question without bounds", async () => {
+    const region = { page: 1, left: 72, top: 40, right: 400, bottom: 90 };
+    mocks.extract.mockResolvedValue([{ text: "1. First question?", sourceRegions: [region] }, { text: "2. Second question?", sourceRegions: [] }]);
+    await processExamFile("file-a");
+    expect(mocks.createQuestions).toHaveBeenCalledWith({ data: [
+      { fileId: "file-a", number: 1, text: "1. First question?", sourceRegions: [region] },
+      { fileId: "file-a", number: 2, text: "2. Second question?" },
+    ] });
   });
 
   it("records the extraction stage and reason for an image-only PDF", async () => {
@@ -130,6 +148,7 @@ describe("exam processing and retry", () => {
     expect(await processExamFile("file-a")).toMatchObject({ ok: false, reason: "no_text" });
     expect(mocks.run.update).toHaveBeenCalledWith({ where: { id: "run-a" }, data: { status: "FAILED", stage: "EXTRACTION", reason: "no_text" } });
     expect(mocks.createQuestions).not.toHaveBeenCalled();
+    expect(mocks.fillRegions).not.toHaveBeenCalled();
   });
 
   it("logs a successful retry with IDs, count and elapsed time, without the extracted text", async () => {

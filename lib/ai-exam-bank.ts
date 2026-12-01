@@ -2,11 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { isAiConfigured } from "@/lib/ai-client";
 import { requestAiExamBank, type AiExamPaper } from "@/lib/ai-exam-prompt";
 import { db } from "@/lib/db";
-import { ExtractionError, readExamBlocks } from "@/lib/exam-extraction";
+import { ExtractionError, isPageFurniture, readExamBlocks } from "@/lib/exam-extraction";
 import { getOriginalFile } from "@/lib/files";
 import { courseExams } from "@/lib/question-bank";
 import { isUsableQuestion } from "@/lib/question-content";
 import { pdfQuestionRegions } from "@/lib/question-preview";
+import { trimQuestionRegions } from "@/lib/question-regions";
 
 export function aiExamPipelineEnabled(env = process.env) {
   const enabled = env.AI_EXAM_PIPELINE_ENABLED?.trim() || "true";
@@ -37,7 +38,7 @@ export async function prepareAiExamBank(courseId: string, focusFileId?: string, 
   if (focusFileId && !snapshot.some(file => file.id === focusFileId)) throw new AiExamBankError("superseded");
   const papers: AiExamPaper[] = [];
   const existing = new Map<string, Map<string, string>>();
-  const layouts = new Map<string, Awaited<ReturnType<typeof readExamBlocks>>>();
+  const layouts = new Map<string, { bytes: Uint8Array; blocks: Awaited<ReturnType<typeof readExamBlocks>> }>();
   for (const file of snapshot) {
     const bytes = file.id === focusFileId ? replacement : undefined;
     const unprocessed = !file.questions.length && (!focusFileId || file.id === focusFileId);
@@ -46,8 +47,9 @@ export async function prepareAiExamBank(courseId: string, focusFileId?: string, 
         if (focusFileId) throw new ExtractionError("unsupported_type");
         continue;
       }
-      const blocks = await readExamBlocks(bytes ?? (await getOriginalFile(file.id, { id: "", role: "ADMIN" })).bytes);
-      layouts.set(file.id, blocks);
+      const pdf = bytes ?? (await getOriginalFile(file.id, { id: "", role: "ADMIN" })).bytes;
+      const blocks = await readExamBlocks(pdf);
+      layouts.set(file.id, { bytes: pdf, blocks });
       papers.push({ id: file.id, year: file.year, source: "pdf", blocks: blocks.map(({ id, page, x, y, text }) => ({ id, page, x, y, text })) });
       continue;
     }
@@ -58,6 +60,8 @@ export async function prepareAiExamBank(courseId: string, focusFileId?: string, 
     papers.push({ id: file.id, year: file.year, source: "stored_questions", blocks });
   }
   const newQuestions: Prisma.QuestionCreateManyInput[] = [];
+  // The source blocks of each new question, for its screenshot regions.
+  const sources = new Map<Prisma.QuestionCreateManyInput, string[]>();
   const assignments = new Map<string, string[]>();
   if (papers.length) {
     const result = await requestAiExamBank(papers);
@@ -73,12 +77,19 @@ export async function prepareAiExamBank(courseId: string, focusFileId?: string, 
           assignments.set(key, ids);
         }
         else {
-          const sourceRegions = pdfQuestionRegions(layouts.get(occurrence.paperId) ?? [], occurrence.blockIds, occurrence.text);
-          newQuestions.push({ fileId: occurrence.paperId, number: Number(occurrence.blockIds[0].slice(1)), text: occurrence.text, aiGroupKey: key,
-            ...(sourceRegions.length && { sourceRegions }) });
+          const question = { fileId: occurrence.paperId, number: Number(occurrence.blockIds[0].slice(1)), text: occurrence.text, aiGroupKey: key };
+          newQuestions.push(question);
+          sources.set(question, occurrence.blockIds);
         }
       }
     }
+  }
+  // Every new question with positioned lines gets its screenshot regions, trimmed to the ink (one PDF open per paper).
+  for (const [paperId, layout] of layouts) {
+    const questions = newQuestions.filter(question => question.fileId === paperId);
+    const regions = await trimQuestionRegions(layout.bytes,
+      questions.map(question => pdfQuestionRegions(layout.blocks, sources.get(question) ?? [], isPageFurniture)));
+    questions.forEach((question, index) => { if (regions[index].length) question.sourceRegions = regions[index]; });
   }
   newQuestions.sort((a, b) => a.fileId.localeCompare(b.fileId) || a.number - b.number);
   const counts = new Map<string, number>();

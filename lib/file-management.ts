@@ -3,7 +3,7 @@ import { mkdir, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { AiExamBankError, aiExamPipelineEnabled, applyAiExamBank, assertAiExamSnapshot, prepareAiExamBank } from "@/lib/ai-exam-bank";
 import { db } from "@/lib/db";
-import { extractExamQuestions } from "@/lib/exam-extraction";
+import { extractExamQuestionsWithRegions } from "@/lib/exam-extraction";
 import { resolveStoragePath } from "@/lib/files";
 import { logError } from "@/lib/logger";
 import { regroupCourseInTransaction } from "@/lib/question-bank";
@@ -79,7 +79,7 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
     const before = await db.courseFile.findUnique({ where: { id: fileId } });
     if (!before) throw new ManagementRefusal("not_found");
     if (before.updatedAt.toISOString() !== expectedVersion) throw new ManagementRefusal("stale");
-    let texts: string[] = [];
+    let texts: Awaited<ReturnType<typeof extractExamQuestionsWithRegions>> = [];
     let prepared: Awaited<ReturnType<typeof prepareAiExamBank>> | undefined;
     if (mutation.operation === "replace") {
       const type = validateUploadFile(mutation.fileName, mutation.bytes);
@@ -87,7 +87,7 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
         if (type.mimeType !== "application/pdf") throw new ManagementRefusal("unsupported_exam");
         try {
           if (before.status === "PUBLISHED" && aiExamPipelineEnabled()) prepared = await prepareAiExamBank(before.courseId, fileId, mutation.bytes);
-          else texts = await extractExamQuestions(mutation.bytes);
+          else texts = await extractExamQuestionsWithRegions(mutation.bytes);
         } catch (error) {
           if (error instanceof AiExamBankError) throw new ManagementRefusal(error.reason === "superseded" ? "stale" : "unexpected");
           throw new ManagementRefusal("invalid_file");
@@ -123,7 +123,7 @@ export async function manageFile(adminId: string, fileId: string, expectedVersio
         } });
         if (file.category === "EXAM" && file.status === "PUBLISHED") {
           if (prepared) await applyAiExamBank(tx, prepared);
-          else await tx.question.createMany({ data: texts.map((text, index) => ({ fileId, number: index + 1, text })) });
+          else await tx.question.createMany({ data: texts.map(({ text, sourceRegions }, index) => ({ fileId, number: index + 1, text, ...(sourceRegions.length && { sourceRegions }) })) });
           await tx.fileProcessingRun.create({ data: { fileId, status: "SUCCEEDED", stage: "GROUPING" } });
         }
       }

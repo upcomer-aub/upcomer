@@ -22,26 +22,30 @@ const TRIM_SCALE = 2;
 // A pixel darker than this on any channel is ink; paler shading and scanner noise are not.
 const INK_BELOW = 225;
 
-// Rows of a rendered region that hold ink: first and last, in pixels, or null for a blank region.
-function inkRows(context: CanvasRenderingContext2D, width: number, height: number) {
+// The box of ink in a rendered region, in pixels (first and last row and column), or null for a blank region.
+function inkBox(context: CanvasRenderingContext2D, width: number, height: number) {
   const { data } = context.getImageData(0, 0, width, height);
-  let first = -1;
-  let last = -1;
+  let top = -1;
+  let bottom = -1;
+  let left = width;
+  let right = -1;
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const offset = (row * width + column) * 4;
       if (data[offset + 3] > 127 && Math.min(data[offset], data[offset + 1], data[offset + 2]) < INK_BELOW) {
-        if (first < 0) first = row;
-        last = row;
-        break;
+        if (top < 0) top = row;
+        bottom = row;
+        left = Math.min(left, column);
+        right = Math.max(right, column);
       }
     }
   }
-  return first < 0 ? null : { first, last };
+  return top < 0 ? null : { top, bottom, left, right };
 }
 
-// Cuts the blank rows above and below each region, so a region that pdfQuestionRegions extended down to the next line,
-// the footer, or the page end (to keep a figure) shows the figure but no empty space and no page furniture. The stored
+// Cuts the blank space around each region, so a region that pdfQuestionRegions extended down to the next line, the
+// footer, or the page end, and across its whole column (to keep a figure) shows the figure but no empty space and no
+// page furniture. The stored
 // region is the trimmed one, so the screenshot's size is known before it loads (lazy loading, no layout jump).
 // Regions are given per question; the PDF is opened once. A region with no ink at all (its text is invisible, or the
 // page didn't draw) is dropped, so the question is shown as text instead of a blank image. A region that can't be
@@ -73,8 +77,12 @@ export async function trimQuestionRegions(bytes: Uint8Array, questions: PdfQuest
             canvasContext: canvas.context, viewport: page.getViewport({ scale: TRIM_SCALE }),
             transform: [1, 0, 0, 1, -left * TRIM_SCALE, -top * TRIM_SCALE], annotationMode: 0,
           }).promise;
-          const ink = inkRows(canvas.context, width, height);
-          if (ink) out.push({ ...region, top: top + ink.first / TRIM_SCALE, bottom: top + (ink.last + 1) / TRIM_SCALE });
+          const ink = inkBox(canvas.context, width, height);
+          if (ink) out.push({
+            page: region.page,
+            left: left + ink.left / TRIM_SCALE, right: left + (ink.right + 1) / TRIM_SCALE,
+            top: top + ink.top / TRIM_SCALE, bottom: top + (ink.bottom + 1) / TRIM_SCALE,
+          });
         } finally {
           factory.destroy(canvas);
         }

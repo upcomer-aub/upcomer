@@ -48,6 +48,41 @@ describe("pdfQuestionRegions (every question with bounds, fix: no math-only filt
   });
 });
 
+describe("pdfQuestionRegions column width (with the page width; trimQuestionRegions then cuts the sides to the ink)", () => {
+  const wide = (id: string, text: string, bounds: ReturnType<typeof box>) => ({ ...block(id, text, bounds), pageWidth: 612 });
+  it("spans the page width on a one-column page, so a figure wider than the question's lines is kept", () => {
+    const page = [wide("q", "1. Short question.", box(1, 72, 100, 200, 112)), wide("n", "2. Next question", box(1, 72, 400, 300, 412))];
+    expect(pdfQuestionRegions(page, ["q"])).toEqual([box(1, 0, 100, 612, 400 - NEXT_BLOCK_GAP)]);
+  });
+  it("stays in the question's half on a two-column page, and stops above the next line in that half only", () => {
+    const page = [
+      wide("l1", "1) Left question", box(1, 40, 100, 200, 112)),
+      wide("l2", "2) Next left question", box(1, 36, 130, 290, 142)),
+      wide("r1", "7) Right question", box(1, 320, 100, 480, 112)),
+      wide("r2", "8) Next right question", box(1, 316, 300, 576, 312)),
+    ];
+    // The gutter runs from 290 (the longest left line) to 316 (where the right lines start).
+    expect(pdfQuestionRegions(page, ["l1"])).toEqual([box(1, 0, 100, 303, 130 - NEXT_BLOCK_GAP)]);
+    expect(pdfQuestionRegions(page, ["r1"])).toEqual([box(1, 303, 100, 612, 300 - NEXT_BLOCK_GAP)]);
+  });
+  it("splits at the gutter when the left column's lines run past the page's middle", () => {
+    const page = [
+      wide("l1", "1) Left question", box(1, 40, 100, 200, 112)),
+      wide("l2", "a left line past the middle", box(1, 40, 130, 318, 142)),
+      wide("r1", "7) Right question", box(1, 330, 100, 560, 112)),
+    ];
+    expect(pdfQuestionRegions(page, ["r1"])).toEqual([box(1, 324, 100, 612, 792)]);
+  });
+  it("gives a heading-wide question on a two-column page the whole width", () => {
+    const page = [
+      wide("w", "1. A question across both columns", box(1, 40, 60, 570, 72)),
+      wide("l", "2) Left", box(1, 40, 100, 200, 112)),
+      wide("r", "3) Right", box(1, 320, 100, 480, 112)),
+    ];
+    expect(pdfQuestionRegions(page, ["w"])).toEqual([box(1, 0, 60, 612, 100 - NEXT_BLOCK_GAP)]);
+  });
+});
+
 describe("questionsFromBlocks", () => {
   it("splits like questionsFromLines and keeps each question's block IDs", () => {
     const blocks = ["Instructions", "1. Answer all questions.", "Part A", "1. Define a socket.", "Page 1 of 2", "Give an example.", "2. Compare TCP and UDP."]
@@ -91,6 +126,8 @@ describe("extractExamQuestionsWithRegions", () => {
     expect(plain.sourceRegions[0].bottom - plain.sourceRegions[0].top).toBeLessThan(14);
     // The last question on the page keeps the figure under it too.
     expect(last.sourceRegions[0].bottom).toBeGreaterThanOrEqual(fromTop(60) - 1);
+    // ...all of it, though the figure is wider than the question's line.
+    expect(last.sourceRegions[0].right).toBeGreaterThanOrEqual(300);
   });
   it("gives a question that runs onto the next page two regions", async () => {
     const pdf = layoutPdf([
@@ -103,7 +140,7 @@ describe("extractExamQuestionsWithRegions", () => {
   });
   it("reads the same lines as readExamBlocks, with the page height", async () => {
     const blocks = await readExamBlocks(layoutPdf([[{ x: 72, y: 700, text: "1. Define a socket." }]]));
-    expect(blocks[0]).toMatchObject({ page: 1, pageHeight: 792, bounds: { page: 1 } });
+    expect(blocks[0]).toMatchObject({ page: 1, pageHeight: 792, pageWidth: 612, bounds: { page: 1 } });
   });
 });
 

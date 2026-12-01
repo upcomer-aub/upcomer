@@ -79,7 +79,7 @@ export async function readExamBlocks(bytes: Uint8Array) {
   try {
     task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
     const document = await task.promise;
-    const blocks: Array<{ id: string; page: number; x: number; y: number; text: string; bounds?: PdfQuestionRegion; pageHeight: number }> = [];
+    const blocks: Array<{ id: string; page: number; x: number; y: number; text: string; bounds?: PdfQuestionRegion; pageHeight: number; pageWidth: number }> = [];
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const viewport = page.getViewport({ scale: 1 });
@@ -91,7 +91,7 @@ export async function readExamBlocks(bytes: Uint8Array) {
       let bounds: PdfQuestionRegion | undefined;
       const close = () => {
         const text = line.replaceAll("\u0000", "").trim();
-        if (text) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text, bounds, pageHeight: viewport.height });
+        if (text) blocks.push({ id: `b${blocks.length + 1}`, page: number, x, y: firstY, text, bounds, pageHeight: viewport.height, pageWidth: viewport.width });
         line = "";
         bounds = undefined;
       };

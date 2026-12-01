@@ -83,6 +83,44 @@ describe("pdfQuestionRegions column width (with the page width; trimQuestionRegi
   });
 });
 
+describe("pdfQuestionRegions stops at the end of the question's content", () => {
+  const q = block("q", "8. Prove the correctness of the algorithm.", box(1, 72, 600, 500, 612));
+  it("stops above a solution heading on the same page", () => {
+    const blocks = [q, block("s", "solution:", box(1, 72, 650, 130, 662)), block("a", "By induction on n.", box(1, 72, 670, 300, 682))];
+    expect(pdfQuestionRegions(blocks, ["q", "s", "a"])).toEqual([box(1, 72, 600, 500, 650 - NEXT_BLOCK_GAP)]);
+  });
+  it("does not continue onto a page that starts with a solution or the next exercise", () => {
+    for (const heading of ["solution:", "Solutions", "Exercise 5 (10 pts)", "Problem 3", "Answer key", "Appendix A", "Formula sheet"]) {
+      const blocks = [q, block("h", heading, box(2, 72, 72, 200, 84)), block("x", "More text.", box(2, 72, 100, 300, 112))];
+      expect(pdfQuestionRegions(blocks, ["q", "h", "x"]).map(region => region.page), heading).toEqual([1]);
+    }
+  });
+  it("never takes a question's own words for a heading", () => {
+    const blocks = [
+      block("q", "8. Problem solving is a skill.", box(1, 72, 100, 400, 112)),
+      block("a", "Answer the following questions:", box(1, 72, 120, 400, 132)),
+      block("p", "Problem solving is hard when n is large.", box(1, 72, 140, 400, 152)),
+      block("s", "Solution of the recurrence T(n) is required.", box(1, 72, 160, 400, 172)),
+    ];
+    expect(pdfQuestionRegions(blocks, ["q", "a", "p", "s"])).toEqual([box(1, 72, 100, 400, 792)]);
+  });
+  it("does not jump over a page, or continue onto a page that has other content above the question's line", () => {
+    expect(pdfQuestionRegions([q, block("x", "continues", box(3, 72, 72, 200, 84))], ["q", "x"]).map(region => region.page)).toEqual([1]);
+    const blocks = [q, block("o", "Other content", box(2, 72, 150, 300, 162)), block("x", "continues", box(2, 72, 300, 200, 312))];
+    expect(pdfQuestionRegions(blocks, ["q", "x"]).map(region => region.page)).toEqual([1]);
+  });
+  it("goes past two pages only while the text clearly runs on", () => {
+    const pages = (secondEnds: string, thirdStarts: string) => [
+      q, block("b", "and then", box(2, 72, 72, 300, 84)), block("c", secondEnds, box(2, 72, 90, 300, 102)),
+      block("d", thirdStarts, box(3, 72, 72, 300, 84)),
+    ];
+    const pagesOf = (blocks: LayoutBlock[]) => pdfQuestionRegions(blocks, ["q", "b", "c", "d"]).map(region => region.page);
+    expect(pagesOf(pages("this ends the part.", "Another part starts."))).toEqual([1, 2]);
+    expect(pagesOf(pages("this runs on to the", "Next page."))).toEqual([1, 2, 3]);
+    expect(pagesOf(pages("this ends the part.", "continued in lower case."))).toEqual([1, 2, 3]);
+  });
+});
+
 describe("questionsFromBlocks", () => {
   it("splits like questionsFromLines and keeps each question's block IDs", () => {
     const blocks = ["Instructions", "1. Answer all questions.", "Part A", "1. Define a socket.", "Page 1 of 2", "Give an example.", "2. Compare TCP and UDP."]

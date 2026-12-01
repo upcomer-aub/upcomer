@@ -102,7 +102,7 @@ test("US-73: students cannot mutate files; admin replacement and removal update 
   const current = await db.courseFile.findUniqueOrThrow({ where: { id: fileId } }); keys.add(current.storageKey);
   expect(await db.question.count({ where: { fileId } })).toBe(1);
   expect(await db.generatedPracticeQuestion.count({ where: { courseId } })).toBe(0);
-  await page.goto(`/courses/${courseId}/exam`); await expect(page.getByText("Explain selective repeat retransmission.", { exact: true })).toBeVisible();
+  await page.goto(`/courses/${courseId}/exam`); await expect(page.getByRole("img", { name: "Explain selective repeat retransmission.", exact: true })).toBeVisible();
   await expect(page.getByText("Explain TCP flow control.", { exact: true })).toHaveCount(0);
   await page.goto(`/admin/files/${fileId}/manage`); await page.getByRole("checkbox").check(); await page.getByRole("button", { name: "Remove file", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/files\?/);

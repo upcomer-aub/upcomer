@@ -16,6 +16,7 @@ const AREAS = [
   { href: "/admin/reports", title: "Question reports", text: "Questions students reported as wrong or grouped wrongly, with their reasons.", action: "Open question reports" },
   { href: "/admin/advice-reports", title: "Advice reports", text: "Student advice that other students reported. Remove it, or keep it and dismiss the reports.", action: "Open advice reports" },
   { href: "/admin/monitoring", title: "Monitoring", text: "Errors and warnings from every feature, with alerts when errors pile up.", action: "Open monitoring" },
+  { href: "/admin/performance", title: "Performance", text: "Speed, availability, active students, load tests, reliability and test coverage.", action: "Open performance" },
 ];
 
 export default async function AdminPage() {

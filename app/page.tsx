@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { CourseList } from "@/components/course-list";
 import { getCatalogCourses, getCatalogFilterOptions, paginateCourses } from "@/lib/catalog";
+import { cleanText } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; facultyId?: string; professorId?: string }> }) {
   const { page: requestedPage, ...params } = await searchParams;
-  const filters = { query: params.q?.trim() ?? "", facultyId: params.facultyId?.trim() ?? "", professorId: params.professorId?.trim() ?? "" };
+  // Null characters are dropped first: PostgreSQL refuses them (fix list S2).
+  const read = (value?: string) => cleanText(value ?? "").trim();
+  const filters = { query: read(params.q), facultyId: read(params.facultyId), professorId: read(params.professorId) };
   const [allCourses, { faculties, professors }] = await Promise.all([getCatalogCourses(filters), getCatalogFilterOptions()]);
   const { courses, page, totalPages } = paginateCourses(allCourses, requestedPage);
   const filtered = Boolean(filters.query || filters.facultyId || filters.professorId);

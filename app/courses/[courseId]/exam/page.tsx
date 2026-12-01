@@ -10,6 +10,7 @@ import { getCourseById } from "@/lib/courses";
 import { MIN_CONFIDENT_PAPERS } from "@/lib/likelihood-tiers";
 import { getPersonalOrder } from "@/lib/personal-order";
 import { getCourseProgress } from "@/lib/question-progress";
+import { getOpenReportedGroupIds } from "@/lib/question-reports";
 import { getCourseTopics } from "@/lib/topic-confidence";
 import { walkthroughLinkFilter } from "@/lib/walkthroughs";
 import { progressMessage } from "@/lib/question-progress-rules";
@@ -31,10 +32,12 @@ export default async function ConsolidatedExamPage({ params, searchParams }: {
   // Whether the course has topics to rate: without a tagged paper, "Rate your topics" would lead to a page with nothing to
   // rate. Asked for a logged-in student only; a failed read (logged by getCourseTopics) keeps the links as before.
   // Without AI, only questions with a stored walkthrough link to one (fix list L3); null links every question.
-  const [personalOrder, tagged, walkthroughOnly] = await Promise.all([
+  // The questions the student already reported and an admin hasn't closed yet show no report form (fix list S3).
+  const [personalOrder, tagged, walkthroughOnly, reportedGroups] = await Promise.all([
     user && personal ? getPersonalOrder(user.id, courseId, exam.questions) : null,
     done ? getCourseTopics(courseId).then(topics => topics.length > 0, () => true) : true,
     exam.questions.length ? walkthroughLinkFilter(exam.questions.flatMap(question => (question.sourceQuestionId ? [question.sourceQuestionId] : []))) : null,
+    user && exam.questions.length ? getOpenReportedGroupIds(user.id, courseId) : undefined,
   ]);
   // The personal order applies only with a profile AND topic-tagged papers: a profile kept from when the papers were tagged
   // (or any profile, once no paper has a topic) can't order anything, so the page shows the frequency order and says why
@@ -74,8 +77,8 @@ export default async function ConsolidatedExamPage({ params, searchParams }: {
           {!user && <p className="muted">Logged-in students can mark questions done, continue where they stopped, and see a personal order.</p>}
           {!user && <p className="muted"><Link href={`/login?next=${encodeURIComponent(route)}`}>Log in</Link> to report a question that is wrong or grouped wrongly.</p>}
           {profileApplies
-            ? <PersonalExamView questions={shown} report={user ? { courseId, notice: cardNotice } : null} progress={done && { courseId, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />
-            : <ConsolidatedExamView sections={exam.sections} report={user ? { courseId, notice: cardNotice } : null} progress={done && { courseId, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />}
+            ? <PersonalExamView questions={shown} report={user ? { courseId, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />
+            : <ConsolidatedExamView sections={exam.sections} report={user ? { courseId, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />}
         </>}
   </>;
 }

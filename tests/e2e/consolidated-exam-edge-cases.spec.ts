@@ -58,7 +58,7 @@ const examUrl = (courseId: string) => `/courses/${encodeURIComponent(courseId)}/
 test("unusual and hostile course IDs give a not found page, never an error or another course", async ({ page }) => {
   const ids = [
     "%", "%%", "_", "*", ".*", "qa-%", `qa-w%${stamp}`, `qa-w_${stamp}`.toUpperCase(), "' OR '1'='1", "course-eece350 ", " course-eece350",
-    "course-eece350\u0000", "\u0000", "../course-eece350", "course-eece350/..", "курс", "🤔", "a".repeat(3000), "null", "undefined", "[object Object]",
+    "../course-eece350", "course-eece350/..", "курс", "🤔", "a".repeat(3000), "null", "undefined", "[object Object]",
   ];
   for (const id of ids) {
     const response = await page.request.get(examUrl(id));
@@ -67,6 +67,8 @@ test("unusual and hostile course IDs give a not found page, never an error or an
   }
   // Broken percent-encoding is refused by Next.js before it reaches the page.
   for (const raw of ["%ZZ", "%E0%A4%A"]) expect((await page.request.get(`/courses/${raw}/exam`)).status()).toBe(400);
+  // An encoded null character is refused by the middleware (fix list T1) before it reaches the page.
+  for (const id of ["course-eece350\u0000", "\u0000"]) expect((await page.request.get(examUrl(id))).status(), `course ID ${JSON.stringify(id)}`).toBe(400);
 });
 
 test("course IDs containing % and _ match only themselves, never as wildcards", async ({ page }) => {

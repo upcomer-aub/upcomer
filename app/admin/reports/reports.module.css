@@ -1,0 +1,18 @@
+.decisions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin: .5rem 0;
+}
+
+/* Dismissing says nothing was wrong, so it looks quieter than resolving. */
+.dismiss {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+.dismiss:hover {
+  background: var(--surface-muted, transparent);
+  color: var(--text);
+}

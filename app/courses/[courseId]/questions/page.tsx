@@ -5,6 +5,7 @@ import { SourceLabel } from "@/components/source-label";
 import { getCourseById } from "@/lib/courses";
 import { examTypeLabel } from "@/lib/file-metadata-rules";
 import { getQuestionBank, getQuestionBankFilterOptions, parseQuestionBankFilters } from "@/lib/question-bank";
+import { cleanText } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +14,20 @@ type Params = { q?: string; year?: string; termId?: string; examType?: string; p
 export default async function QuestionBankPage({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams: Promise<Params> }) {
   const { courseId } = await params;
   const { q, ...paperFilters } = await searchParams;
-  const course = await getCourseById(courseId);
+  const [course, options] = await Promise.all([getCourseById(courseId), getQuestionBankFilterOptions(courseId)]);
   if (!course) notFound();
-  const filters = { query: q, ...paperFilters };
-  const [bank, options] = await Promise.all([getQuestionBank(courseId, filters), getQuestionBankFilterOptions(courseId)]);
-  const chosen = parseQuestionBankFilters(filters);
+  // A filter value that isn't one of this course's choices (typed into the address, or left from an old link) is ignored,
+  // the same as "All", and the page says so instead of showing no questions (fix list S4).
+  const parsed = parseQuestionBankFilters({ query: q, ...paperFilters });
+  const chosen = {
+    query: parsed.query,
+    year: parsed.year !== undefined && options.years.includes(parsed.year) ? parsed.year : undefined,
+    termId: options.terms.some(term => term.id === parsed.termId) ? parsed.termId : undefined,
+    examType: parsed.examType && options.examTypes.includes(parsed.examType) ? parsed.examType : undefined,
+    professorId: options.professors.some(professor => professor.id === parsed.professorId) ? parsed.professorId : undefined,
+  };
+  const ignored = (["year", "termId", "examType", "professorId"] as const).some(key => Boolean(cleanText(paperFilters[key] ?? "").trim()) && chosen[key] === undefined);
+  const bank = await getQuestionBank(courseId, { ...chosen, year: chosen.year === undefined ? undefined : String(chosen.year) });
   const filtered = Boolean(chosen.query || chosen.year || chosen.termId || chosen.examType || chosen.professorId);
   const empty = bank.totalPapers === 0;
   return <><Link className="back" href={`/courses/${courseId}`}>← Back to {course.code}</Link><span className="eyebrow">{course.code}</span><h1>Question Bank</h1>
@@ -46,7 +56,8 @@ export default async function QuestionBankPage({ params, searchParams }: { param
       </select>
       <button className="button" type="submit">Search</button>
     </form>}
-    {filtered && <p className="muted"><Link href={`/courses/${courseId}/questions`}>Clear search and filters</Link></p>}
+    {ignored && <p className="notice" role="status">A filter value in the address isn&apos;t valid, so it was ignored.</p>}
+    {(filtered || ignored) && <p className="muted"><Link href={`/courses/${courseId}/questions`}>Clear search and filters</Link></p>}
     <QuestionList groups={bank.groups} emptyMessage={empty ? "No questions have been extracted for this course yet." : "No questions match your search."} />
   </>;
 }

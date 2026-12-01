@@ -77,6 +77,12 @@ describe("catalog page", () => {
     expect(html).toContain('value=""');
     expect(getCatalogCourses).toHaveBeenCalledWith({ query: "", facultyId: "", professorId: "" });
   });
+  it("drops null characters from the search and filters before querying (fix list S2)", async () => {
+    getCatalogCourses.mockResolvedValue([]);
+    const nul = String.fromCharCode(0);
+    await CatalogPage(searchParams({ q: `eece${nul}350`, facultyId: nul, professorId: ` ${nul} ` }));
+    expect(getCatalogCourses).toHaveBeenCalledWith({ query: "eece350", facultyId: "", professorId: "" });
+  });
   it("searches with the trimmed text and keeps it in the search box", async () => {
     getCatalogCourses.mockResolvedValue([courses[0]]);
     const html = renderToStaticMarkup(await CatalogPage(searchParams({ q: "  eece 350 " })));

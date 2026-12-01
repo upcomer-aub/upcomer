@@ -167,6 +167,12 @@ describe("parseQuestionBankFilters", () => {
     expect(parseQuestionBankFilters({ year: "20x4", examType: "essay", termId: " ", professorId: "" }))
       .toEqual({ query: "", year: undefined, termId: undefined, examType: undefined, professorId: undefined });
   });
+  it("removes null characters, which PostgreSQL refuses (fix list S2)", () => {
+    const nul = String.fromCharCode(0);
+    expect(parseQuestionBankFilters({ query: `${nul}`, year: `20${nul}24`, termId: nul, examType: `fi${nul}nal`, professorId: ` ${nul} ` }))
+      .toEqual({ query: "", year: 2024, termId: undefined, examType: "FINAL", professorId: undefined });
+    expect(parseQuestionBankFilters({ query: `tcp${nul}udp` }).query).toBe("tcpudp");
+  });
 });
 
 const paper = (id: string, year: number | null, title = id) => ({ id, title, year, examType: "FINAL", term: null, professor: null });

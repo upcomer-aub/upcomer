@@ -30,8 +30,9 @@ export function ReportNotice({ reported, error }: { reported?: string; error?: s
 
 // The report outcome to show in one question's card (fix list L2): the question the student reported ("at").
 export type CardReportNotice = { position: number; reported?: string; error?: string };
-// Set when the viewer can report a question (US-23): logged in, on the course's exam.
-type ReportTarget = { courseId: string; notice?: CardReportNotice } | null | undefined;
+// Set when the viewer can report a question (US-23): logged in, on the course's exam. `reported`: the questions the
+// student already has an open report of, shown without the form (fix list S3).
+type ReportTarget = { courseId: string; notice?: CardReportNotice; reported?: ReadonlySet<string> } | null | undefined;
 // Set when the viewer is a logged-in student (US-21): the course, the questions they marked done, and whether the page
 // shows their personal order (US-28).
 type ProgressTarget = { courseId: string; done: ReadonlySet<string>; personal?: boolean } | null | undefined;
@@ -60,7 +61,9 @@ function Question({ question, report, progress, walkthrough }: { question: ExamQ
     </p>}
     {progress && <MarkDoneForm courseId={progress.courseId} groupId={question.id} position={question.position} done={progress.done.has(question.id)} personal={progress.personal} />}
     {report?.notice?.position === question.position && <ReportNotice reported={report.notice.reported} error={report.notice.error} />}
-    {report && <ReportQuestionForm courseId={report.courseId} groupId={question.id} position={question.position} />}
+    {report && (report.reported?.has(question.id)
+      ? report.notice?.position !== question.position && <p className="muted">You reported this question. An admin will check it.</p>
+      : <ReportQuestionForm courseId={report.courseId} groupId={question.id} position={question.position} />)}
   </li>;
 }
 

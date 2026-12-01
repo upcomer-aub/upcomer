@@ -1,4 +1,4 @@
-import { QuestionReportStatus, type QuestionReportReason } from "@prisma/client";
+import { QuestionReportStatus, type Prisma, type QuestionReportReason } from "@prisma/client";
 import { db } from "@/lib/db";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { logError } from "@/lib/logger";
@@ -74,14 +74,17 @@ export async function reportQuestion(userId: string, input: ReportInput): Promis
 const reportSelect = {
   id: true, groupId: true, questionText: true, reason: true, note: true, createdAt: true,
   course: { select: { id: true, code: true, name: true } },
-  group: { select: { id: true, text: true, rank: true, paperCount: true } },
-} as const;
+  // The group's first question, for the "Correct this question" link (fix list S1).
+  group: { select: { id: true, text: true, rank: true, paperCount: true, questions: { select: { id: true }, orderBy: [{ fileId: "asc" }, { number: "asc" }], take: 1 } } },
+} satisfies Prisma.QuestionReportSelect;
 
 export type QueuedReport = { id: string; reason: QuestionReportReason; note: string | null; createdAt: Date };
 export type ReportQueueItem = {
   // The group's ID, or the report's own ID once a regroup removed the group.
   key: string;
   groupId: string | null;
+  // A question of the group, to open its correction page; null once the group is gone or empty.
+  questionId: string | null;
   course: { id: string; code: string; name: string };
   // The question as it is now, or as it was reported if its group is gone.
   text: string;
@@ -102,7 +105,7 @@ export const getReportQueue = (requestedPage = 1) => timed("question_report_queu
     for (const row of rows) {
       const key = row.groupId ?? row.id;
       const item = items.get(key) ?? {
-        key, groupId: row.groupId, course: row.course, text: row.group?.text ?? row.questionText,
+        key, groupId: row.groupId, questionId: row.group?.questions[0]?.id ?? null, course: row.course, text: row.group?.text ?? row.questionText,
         rank: row.group?.rank ?? null, paperCount: row.group?.paperCount ?? null, firstReportedAt: row.createdAt, reasons: [], reports: [],
       };
       item.reports.push({ id: row.id, reason: row.reason, note: row.note, createdAt: row.createdAt });
@@ -121,6 +124,21 @@ export const getReportQueue = (requestedPage = 1) => timed("question_report_queu
   }
 });
 
+// The questions of one course that the student has an open report of (fix list S3), so the Upcomer Exam shows "You
+// reported this question" instead of a form that would only answer "already reported". Once an admin closes the report,
+// the form is back. A failed read is logged and gives no questions: the forms show, and a second report is still refused.
+export async function getOpenReportedGroupIds(userId: string, courseId: string): Promise<Set<string>> {
+  try {
+    const rows = await db.questionReport.findMany({
+      where: { reporterId: userId, courseId, status: QuestionReportStatus.OPEN, groupId: { not: null } }, select: { groupId: true },
+    });
+    return new Set(rows.flatMap(row => (row.groupId ? [row.groupId] : [])));
+  } catch (error) {
+    logError("question_report_retrieval_failed", { courseId, userId, errorType: errorType(error) });
+    return new Set();
+  }
+}
+
 // For admin corrections (US-75): closes every open report of a question, or the given reports, for one admin. Returns how
 // many were closed. The caller checks the admin and logs the correction itself.
 export async function closeQuestionReports(adminId: string, target: { groupId: string } | { reportIds: string[] }, status: "RESOLVED" | "DISMISSED" = "RESOLVED") {
@@ -130,4 +148,37 @@ export async function closeQuestionReports(adminId: string, target: { groupId: s
     data: { status, closedAt: new Date(), closedById: adminId },
   });
   return count;
+}
+
+// The most reports one Resolve or Dismiss can name: a regrouped item lists its reports by ID.
+export const MAX_CLOSED_REPORT_IDS = 200;
+export const CLOSE_DECISIONS = { resolve: "RESOLVED", dismiss: "DISMISSED" } as const;
+export type CloseDecision = keyof typeof CLOSE_DECISIONS;
+export type CloseRefusal = "invalid_decision" | "not_found" | "unexpected";
+export type CloseOutcome = { ok: true; decision: CloseDecision; closed: number } | { ok: false; error: CloseRefusal };
+
+// An admin resolves (the question was wrong and is fixed) or dismisses (nothing was wrong) every open report of one
+// reported question on /admin/reports (fix list S1). The item is named by its group, or by its report IDs once a regroup
+// removed the group. Closed reports leave the queue, and their students can report the question again.
+// The caller checks the admin first. Only IDs and counts are logged.
+export async function closeReportGroup(adminId: string, input: { decision: string; groupId?: string; reportIds?: string[] }): Promise<CloseOutcome> {
+  const decision = input.decision;
+  if (!Object.hasOwn(CLOSE_DECISIONS, decision)) return { ok: false, error: "invalid_decision" };
+  const status = CLOSE_DECISIONS[decision as CloseDecision];
+  const groupId = input.groupId?.trim() ?? "";
+  const reportIds = [...new Set((input.reportIds ?? []).map(id => id.trim()).filter(Boolean))];
+  if (!groupId && (!reportIds.length || reportIds.length > MAX_CLOSED_REPORT_IDS)) return { ok: false, error: "not_found" };
+  const target = groupId ? { groupId } : { reportIds };
+  try {
+    const closed = await closeQuestionReports(adminId, target, status);
+    // Nothing open: a made-up ID, or another admin closed the reports first.
+    if (!closed) return { ok: false, error: "not_found" };
+    logError("question_reports_closed", {
+      adminId, groupId: groupId || undefined, reportCount: groupId ? undefined : String(reportIds.length), status, closedCount: String(closed),
+    });
+    return { ok: true, decision: decision as CloseDecision, closed };
+  } catch (error) {
+    logError("question_reports_close_failed", { adminId, groupId: groupId || undefined, status, errorType: errorType(error) });
+    return { ok: false, error: "unexpected" };
+  }
 }

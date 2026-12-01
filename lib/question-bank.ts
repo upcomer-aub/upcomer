@@ -4,6 +4,7 @@ import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { cleanExtractedQuestion, isUsableQuestion } from "@/lib/question-content";
 import { logError } from "@/lib/logger";
 import { questionPreviewFor, type QuestionPreview } from "@/lib/question-preview";
+import { cleanText } from "@/lib/text";
 
 import { cleanQuestionText, groupCorrectedQuestions, groupQuestions, LOW_CONFIDENCE_BELOW, normalizeQuestionText, rankGroups, type GroupedQuestions, type RankedGroup, type SourceQuestion } from "@/lib/question-grouping";
 
@@ -149,15 +150,17 @@ export async function rebuildQuestionBank(courseId: string): Promise<RebuildResu
 export type QuestionBankFilters = { query?: string; year?: string; termId?: string; examType?: string; professorId?: string };
 
 // Unusable values (a year that isn't 4 digits, an unknown type) are dropped, the same as leaving the filter empty.
+// Null characters are removed first: PostgreSQL refuses them (fix list S2).
 export function parseQuestionBankFilters(filters: QuestionBankFilters = {}) {
-  const year = filters.year?.trim() ?? "";
-  const examType = filters.examType?.trim().toUpperCase() ?? "";
+  const read = (value?: string) => cleanText(value ?? "").trim();
+  const year = read(filters.year);
+  const examType = read(filters.examType).toUpperCase();
   return {
-    query: filters.query?.trim() ?? "",
+    query: read(filters.query),
     year: /^\d{4}$/.test(year) ? Number(year) : undefined,
-    termId: filters.termId?.trim() || undefined,
+    termId: read(filters.termId) || undefined,
     examType: (Object.values(ExamType) as string[]).includes(examType) ? (examType as ExamType) : undefined,
-    professorId: filters.professorId?.trim() || undefined,
+    professorId: read(filters.professorId) || undefined,
   };
 }
 

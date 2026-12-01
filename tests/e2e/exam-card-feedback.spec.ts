@@ -95,9 +95,9 @@ test("Send report far down the page says Sending…, then shows the outcome in t
   // Shown once, in the card: not also at the top of the page.
   await expect(page.getByText("Thanks, your report was sent.")).toHaveCount(1);
 
-  // A second report of the same question is refused, also in its card.
-  await sendReport(page, 13);
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?report_error=duplicate&at=13(#question-13)?$`));
-  await expect(card.getByRole("alert")).toHaveText("You already reported this question. An admin will check it.");
-  await expect(card).toBeInViewport();
+  // The reported question offers no second report (fix list S3): its card says so instead of showing the form.
+  await expect(card.getByText("Report a problem with question 13")).toHaveCount(0);
+  await page.goto(exam);
+  await expect(question(page, 13)).toContainText("You reported this question. An admin will check it.");
+  await expect(question(page, 13).getByText("Report a problem with question 13")).toHaveCount(0);
 });

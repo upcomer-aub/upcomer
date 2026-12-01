@@ -104,6 +104,8 @@ type LogEvent =
   | "question_report_rate_limited"
   | "question_report_failed"
   | "question_report_retrieval_failed"
+  | "question_reports_closed"
+  | "question_reports_close_failed"
   | "learning_profile_retrieval_failed"
   | "learning_profile_update_failed"
   | "question_progress_failed"
@@ -301,6 +303,9 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   question_report_rate_limited: "warn",
   question_report_failed: "error",
   question_report_retrieval_failed: "error",
+  // Fix list S1: an admin resolved or dismissed a question's reports. IDs and counts only.
+  question_reports_closed: "info",
+  question_reports_close_failed: "error",
   // Member 3 (Sprint 3): learning profile kept per course (US-33). Topics are never logged.
   learning_profile_retrieval_failed: "error",
   learning_profile_update_failed: "error",

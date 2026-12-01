@@ -56,6 +56,20 @@ describe("question bank page (US-20)", () => {
     expect(html).toMatch(/<option value="prof-a" selected="">Professor A<\/option>/);
     expect(html).toContain("Clear search and filters");
   });
+  it("ignores filter values that aren't among the course's choices, and says so (fix list S4)", async () => {
+    const html = await page({ year: "abc", examType: "FOO", termId: "x" });
+    expect(mocks.getQuestionBank).toHaveBeenCalledWith(course.id, { query: "", year: undefined, termId: undefined, examType: undefined, professorId: undefined });
+    expect(html).toContain("A filter value in the address isn&#x27;t valid, so it was ignored.");
+    expect(html).toContain("Clear search and filters");
+    expect(html).toMatch(/<option value="" selected="">All terms<\/option>/);
+    // A well-formed value this course has no paper for is ignored too; the valid ones are kept.
+    await page({ q: "socket", year: "1999", professorId: "prof-zzz", termId: "term-fall" });
+    expect(mocks.getQuestionBank).toHaveBeenLastCalledWith(course.id, expect.objectContaining({ query: "socket", year: undefined, termId: "term-fall", professorId: undefined }));
+  });
+  it("shows no notice for valid or empty filters", async () => {
+    expect(await page({ year: "2024", termId: "" })).not.toContain("isn&#x27;t valid");
+    expect(await page({ q: "socket", examType: " " })).not.toContain("isn&#x27;t valid");
+  });
   it("shows a no-match message when the search finds nothing", async () => {
     mocks.getQuestionBank.mockResolvedValue({ totalPapers: 3, groups: [] });
     expect(await page({ q: "zzz" })).toContain("No questions match your search.");

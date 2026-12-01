@@ -104,6 +104,13 @@ describe("admin question bank page", () => {
     expect(await admin({ error: "not_found" })).toContain("That course doesn&#x27;t exist anymore.");
     expect(await admin({ error: "other" })).toContain("The questions could not be grouped.");
   });
+  it("has a refresh-screenshots button per course and shows the counts of a refresh", async () => {
+    mocks.getQuestionBankOverview.mockResolvedValue(overview);
+    expect(await admin()).toContain('aria-label="Refresh question screenshots for EECE350"');
+    expect(await admin({ screenshots: course.id, filled: "3", unchanged: "5", noMatch: "7", fileMissing: "2" }))
+      .toContain("Refreshed question screenshots for EECE350: 3 filled, 5 unchanged, 7 not found in their PDF, 2 with their PDF missing.");
+    expect(await admin({ error: "screenshots_failed" })).toContain("The question screenshots could not be refreshed.");
+  });
   it("does not load anything for a non-admin", async () => {
     mocks.requireAdmin.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
     await expect(admin()).rejects.toThrow("NEXT_NOT_FOUND");

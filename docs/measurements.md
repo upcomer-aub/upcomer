@@ -59,7 +59,7 @@ The two runners always start their own server on `127.0.0.1:3000`, so they canno
 Coverage is the share of code that the automated tests run. It shows code no test reaches; it does not show that a test checks the right thing.
 
 - **Collected by** the unit tests (`npm run test:coverage`) and the integration tests on CI's Postgres (`npm run test:integration:coverage`), with `@vitest/coverage-v8`. `npm run coverage:summary` reports lines, branches, functions and statements per suite, per layer and per feature (`tests/coverage-report/areas.ts`). CI writes the table to the job summary and keeps the HTML reports as artifacts.
-- **Combined** means run by either suite. It is published only when both suites mapped every file the same way; otherwise the suites are reported separately, with the reason.
+- **Combined** means run by either suite. The suites compile a file slightly differently, so hits are added place by place; a place only one suite mapped keeps that suite's hits. Combined is published only when every file is in both suites and they disagree on at most 0.1% of the places; the report says how many.
 - **Included:** `lib/`, `app/`, `components/`, `middleware.ts`, `instrumentation.ts` (`.ts` and `.tsx`). A file no test loads counts as 0%.
 - **Excluded:** type declarations (`*.d.ts`), the generated Prisma client, configuration files, tests, `prisma/` (schema, seeds), `scripts/`, `eval/`, `perf/`, CSS and fonts.
 - **E2E tests** are not instrumented. They are reported as a table of features and the Playwright specs that exercise them.

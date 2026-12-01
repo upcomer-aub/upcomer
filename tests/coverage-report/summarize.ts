@@ -16,21 +16,24 @@ const sorted = (rows: Record<string, Totals>) => Object.entries(rows).sort(([a],
 
 async function main() {
   const [unit, integration] = await Promise.all([read("unit"), read("integration")]);
-  const { merged, mismatched, onlyInOne } = merge(unit, integration);
-  // A suite that failed to map some files would make the combined number wrong, so then it is left out.
-  const clean = mismatched.length === 0 && onlyInOne.length === 0;
-  const suites: Record<string, CoverageReport> = { unit: report(unit), integration: report(integration), ...(clean ? { combined: report(merged) } : {}) };
+  const { merged, differing, onlyInOne } = merge(unit, integration);
+  // Combined is left out when a file is in one suite only, or when the suites disagree on more than 0.1% of the places.
+  const combined = report(merged);
+  const places = combined.total.statements.total + combined.total.functions.total + combined.total.branches.total;
+  const differences = Object.values(differing).reduce((sum, count) => sum + count, 0);
+  const clean = onlyInOne.length === 0 && differences <= places / 1000;
+  const suites: Record<string, CoverageReport> = { unit: report(unit), integration: report(integration), ...(clean ? { combined } : {}) };
   const widest = suites.combined ?? suites.unit;
   const result = {
     commit: process.env.COVERAGE_COMMIT || process.env.GITHUB_SHA || "unknown", measuredAt: new Date().toISOString(), files: Object.keys(unit).length,
-    combinedIsClean: clean, mismatched, onlyInOne, suites, leastTested: leastTested(clean ? merged : unit, 60),
+    combinedIsClean: clean, differing, differences, places, onlyInOne, suites, leastTested: leastTested(clean ? merged : unit, 60),
   };
   await mkdir("coverage", { recursive: true });
   await writeFile("coverage/summary.json", `${JSON.stringify(result, null, 2)}\n`);
   const text = [
     `## Test coverage (${result.files} files)`,
     table("Suite", Object.entries(suites).map(([name, item]) => [name, item.total])),
-    clean ? "" : `Combined is left out: ${mismatched.length} files are mapped differently by the two suites and ${onlyInOne.length} are in only one.`,
+    `The suites map ${differences} of ${places} places differently, in ${Object.keys(differing).length} files; ${onlyInOne.length} files are in one suite only. ${clean ? "Combined counts a place run by either suite." : "Combined is left out."}`,
     `### By layer (${suites.combined ? "combined" : "unit"})`, table("Layer", sorted(widest.layers)),
     `### By feature (${suites.combined ? "combined" : "unit"})`, table("Feature", sorted(widest.areas)),
     "### Most untested statements", "| File | Feature | Untested statements |\n| --- | --- | --- |",

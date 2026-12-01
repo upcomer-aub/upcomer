@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bracketPaths } from "../coverage-report/bracket-paths";
 import { areaOf, layerOf } from "../coverage-report/areas";
 import { fileTotals, leastTested, merge, percent, relativePaths, report, type FileCoverage } from "../coverage-report/merge";
 
@@ -30,14 +31,15 @@ describe("coverage totals", () => {
 
 describe("merging suites", () => {
   it("adds hits when both suites saw the same code", () => {
-    const { merged, mismatched } = merge({ "lib/a.ts": file({ s: [1, 0], f: [0], b: [[0, 1]] }) }, { "lib/a.ts": file({ s: [0, 2], f: [0], b: [[3, 0]] }) });
-    expect(mismatched).toEqual([]);
+    const { merged, differing } = merge({ "lib/a.ts": file({ s: [1, 0], f: [0], b: [[0, 1]] }) }, { "lib/a.ts": file({ s: [0, 2], f: [0], b: [[3, 0]] }) });
+    expect(differing).toEqual({});
     expect(merged["lib/a.ts"].s).toEqual({ 0: 1, 1: 2 });
     expect(merged["lib/a.ts"].b).toEqual({ 0: [3, 1] });
   });
-  it("reports files mapped differently, or seen by one suite, instead of adding them", () => {
+  it("keeps a place only one suite mapped, and reports it and files seen by one suite", () => {
     const result = merge({ "lib/a.ts": file({ s: [1], f: [], b: [] }), "lib/b.ts": file({ s: [1], f: [], b: [] }) }, { "lib/a.ts": file({ s: [1], f: [], b: [] }, 5) });
-    expect(result.mismatched).toEqual(["lib/a.ts"]);
+    expect(result.differing).toEqual({ "lib/a.ts": 2 });
+    expect(Object.keys(result.merged["lib/a.ts"].s)).toHaveLength(2);
     expect(result.onlyInOne).toEqual(["lib/b.ts"]);
   });
   it("makes paths relative on Windows and Linux", () => {
@@ -63,5 +65,12 @@ describe("coverage areas", () => {
   it("layers are the top folder", () => {
     expect(layerOf("lib/metrics/a.ts")).toBe("lib/");
     expect(layerOf("middleware.ts")).toBe("root");
+  });
+});
+
+describe("bracket paths", () => {
+  it("are turned back, and other names left alone", () => {
+    expect(bracketPaths().resolveId("/app/courses/%5BcourseId%5D/page.tsx")).toBe("/app/courses/[courseId]/page.tsx");
+    expect(bracketPaths().resolveId("/lib/a.ts")).toBeUndefined();
   });
 });

@@ -56,32 +56,72 @@ export function report(map: CoverageMap): CoverageReport {
   return result;
 }
 
-// Two files can be added hit by hit only when both suites saw the same statements, functions and branches in the same places.
-const shape = (file: FileCoverage) => JSON.stringify([
-  file.statementMap, Object.entries(file.fnMap).map(([id, fn]) => [id, fn.loc]),
-  Object.entries(file.b).map(([id, hits]) => [id, hits.length]),
-]);
+// Hits are added place by place (a statement, function or branch at the same lines and columns), because the two suites
+// compile a file slightly differently and number its parts differently. A place only one suite mapped keeps that suite's
+// hits; `differing` lists the files where that happened and how many places, so the reader knows how exact the sum is.
+const at = (range: Range) => `${range.start.line}:${range.start.column}-${range.end.line}:${range.end.column}`;
 
-export function merge(a: CoverageMap, b: CoverageMap): { merged: CoverageMap; mismatched: string[]; onlyInOne: string[] } {
-  const merged: CoverageMap = {};
-  const mismatched: string[] = [], onlyInOne: string[] = [];
-  for (const file of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
-    const left = a[file], right = b[file];
-    if (!left || !right) {
-      onlyInOne.push(file);
-      merged[file] = left ?? right;
-    } else if (shape(left) !== shape(right)) {
-      mismatched.push(file);
-      merged[file] = left;
-    } else {
-      const sum = (x: Record<string, number>, y: Record<string, number>) => Object.fromEntries(Object.entries(x).map(([id, hits]) => [id, hits + (y[id] ?? 0)]));
-      merged[file] = {
-        ...left, s: sum(left.s, right.s), f: sum(left.f, right.f),
-        b: Object.fromEntries(Object.entries(left.b).map(([id, hits]) => [id, hits.map((hit, index) => hit + (right.b[id]?.[index] ?? 0))])),
-      };
-    }
+type Located = { statements: Map<string, [Range, number]>; functions: Map<string, [string, Range, number]>; branches: Map<string, [unknown, number[]]> };
+// Two parts may share a place, so a repeated key is numbered.
+function keyed<T>(entries: [string, T][]) {
+  const result = new Map<string, T>();
+  for (const [key, value] of entries) {
+    let unique = key;
+    for (let copy = 2; result.has(unique); copy++) unique = `${key}#${copy}`;
+    result.set(unique, value);
   }
-  return { merged, mismatched, onlyInOne };
+  return result;
+}
+
+function locate(file: FileCoverage): Located {
+  return {
+    statements: keyed(Object.entries(file.statementMap).map(([id, range]) => [at(range), [range, file.s[id] ?? 0]])),
+    functions: keyed(Object.entries(file.fnMap).map(([id, fn]) => [at(fn.loc), [fn.name, fn.loc, file.f[id] ?? 0]])),
+    branches: keyed(Object.entries(file.b).map(([id, hits]) => [JSON.stringify([(file.branchMap[id] as { loc?: unknown } | undefined)?.loc ?? id, hits.length]), [file.branchMap[id], hits]])),
+  };
+}
+
+function join<T>(a: Map<string, T>, b: Map<string, T>, add: (x: T, y: T) => T) {
+  const result = new Map(a);
+  let different = 0;
+  for (const [key, value] of b) {
+    const other = result.get(key);
+    if (other === undefined) different++;
+    result.set(key, other === undefined ? value : add(other, value));
+  }
+  for (const key of a.keys()) if (!b.has(key)) different++;
+  return { values: [...result.values()], different };
+}
+const numbered = <T>(values: T[]) => Object.fromEntries(values.entries()) as Record<string, T>;
+
+function mergeFile(left: FileCoverage, right: FileCoverage): { file: FileCoverage; different: number } {
+  const a = locate(left), b = locate(right);
+  const statements = join(a.statements, b.statements, ([range, x], [, y]) => [range, x + y]);
+  const functions = join(a.functions, b.functions, ([name, range, x], [, , y]) => [name, range, x + y]);
+  const branches = join(a.branches, b.branches, ([map, x], [, y]) => [map, x.map((hits, index) => hits + y[index])]);
+  return {
+    different: statements.different + functions.different + branches.different,
+    file: {
+      statementMap: numbered(statements.values.map(([range]) => range)), s: numbered(statements.values.map(([, hits]) => hits)),
+      fnMap: numbered(functions.values.map(([name, loc]) => ({ name, loc }))), f: numbered(functions.values.map(([, , hits]) => hits)),
+      branchMap: numbered(branches.values.map(([map]) => map)), b: numbered(branches.values.map(([, hits]) => hits)),
+    },
+  };
+}
+
+export function merge(a: CoverageMap, b: CoverageMap): { merged: CoverageMap; differing: Record<string, number>; onlyInOne: string[] } {
+  const merged: CoverageMap = {}, differing: Record<string, number> = {}, onlyInOne: string[] = [];
+  for (const file of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (!a[file] || !b[file]) {
+      onlyInOne.push(file);
+      merged[file] = a[file] ?? b[file];
+      continue;
+    }
+    const result = mergeFile(a[file], b[file]);
+    merged[file] = result.file;
+    if (result.different) differing[file] = result.different;
+  }
+  return { merged, differing, onlyInOne };
 }
 
 export type Untested = { file: string; area: string; uncoveredStatements: number; statements: number; untestedFunctions: string[] };

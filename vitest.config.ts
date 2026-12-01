@@ -1,8 +1,10 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
+import { bracketPaths } from "./tests/coverage-report/bracket-paths";
 import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./tests/coverage-report/areas";
 
 export default defineConfig({
+  plugins: [bracketPaths()],
   resolve: { alias: { "@": path.resolve(__dirname) } },
   esbuild: { jsx: "automatic" },
   test: {

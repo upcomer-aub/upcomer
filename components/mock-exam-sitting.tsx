@@ -8,6 +8,7 @@ import { timeLimitLabel } from "@/lib/mock-exam-timing";
 import { usesMockAiGrading } from "@/lib/mock-ai-grading";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
 import styles from "./mock-exam-sitting.module.css";
+import paper from "./question-paper.module.css";
 
 // The sitting flow: every question with a box for the answer. "Save progress" keeps the answers (they are still there after a
 // refresh); "Submit exam" locks them. After submitting the answers are shown read-only.
@@ -37,7 +38,7 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
       : <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>}
     <ol className="list question-list">{exam.questions.map(question => <li className={`card ${styles.question}`} key={question.id} data-kind={question.paperCount === 0 ? "generated" : "past-paper"}>
       <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""}</span>
-      {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={styles.text}>{question.text}</p>}
+      {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={paper.paper}>{question.text}</p>}
       <p className="muted" data-source>{question.paperCount === 0
         ? `Generated practice question${question.sourcePapers.length ? `, based on ${question.sourcePapers.join(", ")}` : ""}. It did not appear in a past paper.`
         : `Appeared in ${question.paperCount} of ${question.totalPapers} ${question.totalPapers === 1 ? "paper" : "papers"}${question.sourcePapers.length ? `: ${question.sourcePapers.join(", ")}` : ""}`}</p>

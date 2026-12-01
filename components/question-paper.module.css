@@ -1,0 +1,20 @@
+/* A question shown as text because no screenshot is possible (an admin corrected it, a scanned page, no position in
+   the PDF). It sits like the screenshot cards: the same white "paper" frame, border and corners, padding close to the
+   screenshot's margin, an exam-like serif, and the PDF's line breaks. White in dark mode too, like the screenshots. */
+.paper {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: .5rem 0;
+  padding: .6rem .55rem;
+  background: white;
+  color: #111;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  font-family: "Latin Modern Roman", "CMU Serif", "Times New Roman", Times, Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -4,7 +4,6 @@
 .section > p { margin: 0 0 1rem; }
 .questions { margin: 0; padding: 0; list-style: none; }
 /* Line breaks in the extracted text separate a question's sub-parts. */
-.text { margin: .25rem 0 .5rem; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
 .badge { display: inline-block; margin-left: .5rem; border-radius: 999px; padding: .05rem .55rem; font-size: .74rem; letter-spacing: .04em; }
 .VERY_LIKELY { background: var(--accent-soft); color: var(--accent-text); }
 .LIKELY { background: var(--tint); color: var(--link); }

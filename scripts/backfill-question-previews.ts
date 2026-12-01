@@ -6,6 +6,7 @@
 // Only the empty sourceRegions column is written; text, IDs, groups, progress and updatedAt never change, and a second
 // run changes nothing. It logs counts only, never question text. Check DATABASE_URL before --apply.
 import { db } from "@/lib/db";
+import { configureLogger } from "@/lib/logger";
 import { fillMissingSourceRegions } from "@/lib/question-preview-backfill";
 
 export function parseArgs(argv: string[]) {
@@ -15,6 +16,8 @@ export function parseArgs(argv: string[]) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  // A dry run writes nothing at all, not even its log line to the database's log store.
+  if (!options.apply) configureLogger({ persist: false });
   const database = (() => { try { return new URL(process.env.DATABASE_URL ?? "").hostname; } catch { return "unknown"; } })();
   console.log(`${options.apply ? "APPLY" : "DRY RUN"} on database host ${database}${options.courseId ? `, course ${options.courseId}` : ", every course"}`);
   const counts = await fillMissingSourceRegions(options);

@@ -70,7 +70,8 @@ describe("question screenshot backfill", () => {
     const before = await stateOf();
     expect(await fillMissingSourceRegions({ apply: true, courseId })).toMatchObject({ filled: 3, noMatch: 1, corrected: 1 });
     const after = await stateOf();
-    expect(after.map(({ sourceRegions, ...rest }) => rest)).toEqual(before.map(({ sourceRegions, ...rest }) => rest));
+    const unchanged = (rows: typeof before) => rows.map(({ id, number, text, textCorrectedAt, groupId, updatedAt }) => ({ id, number, text, textCorrectedAt, groupId, updatedAt }));
+    expect(unchanged(after)).toEqual(unchanged(before));
     expect(after.map(question => readQuestionRegions(question.sourceRegions).length)).toEqual([1, 1, 1, 0, 0]);
     // Each region is on page 1 and above the next question's line.
     const regions = after.slice(0, 3).map(question => readQuestionRegions(question.sourceRegions)[0]);

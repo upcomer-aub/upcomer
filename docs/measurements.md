@@ -19,7 +19,7 @@ Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, w
 | Slowest DB queries | Where the database is slow | Queries over 200 ms, grouped by SQL operation and table | Prisma query events (planned) | Top 5, each with a fix idea |
 | Page experience | How the page feels in a real browser | 75th percentile of LCP, INP and CLS per page | Web Vitals (planned) | "Good": LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 |
 
-"Normal load" is proposed as 50 virtual users with think time. It is not confirmed yet.
+**Normal load is 50 virtual users with think time** (confirmed). Assumption: one large course of about 300 students the night before an exam, with about 1 in 6 active at once (300 ÷ 6 = 50). It is an estimate, not a measurement of real usage. 100 and 200 users are stress levels: they are reported, and the targets are not expected to hold there.
 
 ## Rules used everywhere
 
@@ -40,7 +40,7 @@ Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, w
 
 Load tests run only against `perf`, never against the live demo or its database. The live database is Railway Postgres, not Neon; `PERFORMANCE_RELIABILITY_REPORT.md` on the unmerged branch `performance-reliability-sprint-5` says otherwise and is wrong on that point.
 
-The CI test database is Postgres 16, so CI does not test the Postgres version that runs live.
+The Postgres versions differ: live is 18 and `perf` must be 18, while the CI test database is 16 and stays so for now. CI therefore does not test the version that runs live.
 
 ## Existing tools this builds on
 

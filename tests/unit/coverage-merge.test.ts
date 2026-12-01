@@ -4,9 +4,9 @@ import { fileTotals, leastTested, merge, percent, relativePaths, report, type Fi
 
 const range = (line: number) => ({ start: { line, column: 0 }, end: { line, column: 9 } });
 const file = (hits: { s: number[]; f: number[]; b: number[][] }, firstLine = 1): FileCoverage => ({
-  statementMap: Object.fromEntries(hits.s.map((_, index) => [index, range(firstLine + index)])), s: { ...hits.s },
-  fnMap: Object.fromEntries(hits.f.map((_, index) => [index, { name: `fn${index}`, loc: range(firstLine + index) }])), f: { ...hits.f },
-  branchMap: {}, b: { ...hits.b },
+  statementMap: Object.fromEntries(hits.s.map((_, index) => [index, range(firstLine + index)])), s: Object.fromEntries(hits.s.entries()),
+  fnMap: Object.fromEntries(hits.f.map((_, index) => [index, { name: `fn${index}`, loc: range(firstLine + index) }])), f: Object.fromEntries(hits.f.entries()),
+  branchMap: {}, b: Object.fromEntries(hits.b.entries()),
 });
 
 describe("coverage totals", () => {

@@ -61,6 +61,24 @@ describe("exam processing and retry", () => {
     expect(aiExamPipelineEnabled({ NODE_ENV: "test", AI_EXAM_PIPELINE_ENABLED: "true" })).toBe(false);
   });
 
+  it("saves screenshot regions for a new AI question whose lines have bounds", async () => {
+    vi.stubEnv("AI_EXAM_PIPELINE_ENABLED", undefined);
+    vi.stubEnv("DEEPSEEK_API_KEY", "fixture-key");
+    mocks.readBlocks.mockResolvedValue([
+      { id: "b1", page: 1, x: 72, y: 50, text: "1. Explain binary search.", bounds: { page: 1, left: 72, top: 40, right: 400, bottom: 52 }, pageHeight: 792 },
+      { id: "b2", page: 1, x: 72, y: 300, text: "2. Define a tree.", bounds: { page: 1, left: 72, top: 300, right: 300, bottom: 312 }, pageHeight: 792 },
+    ]);
+    mocks.file.findMany.mockResolvedValue([{ ...await mocks.file.findUnique(), year: 2025, questions: [] }]);
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      rankedQuestions: [{ rank: 1, paperCount: 1, representativeOccurrence: 0, occurrences: [{ paperId: "file-a", blockIds: ["b1"] }] }],
+    }) } }] }))));
+    expect(await processExamFile("file-a")).toMatchObject({ ok: true });
+    // Down to just above the next line (the trimming that follows is mocked out here).
+    expect(mocks.createQuestions).toHaveBeenCalledWith({ data: [expect.objectContaining({
+      fileId: "file-a", text: "1. Explain binary search.", sourceRegions: [{ page: 1, left: 72, top: 40, right: 400, bottom: 294 }],
+    })] });
+  });
+
   it.each([false, true])("validates and commits the AI multi-paper ranking atomically (stale snapshot: %s)", async stale => {
     vi.stubEnv("AI_EXAM_PIPELINE_ENABLED", undefined);
     vi.stubEnv("DEEPSEEK_API_KEY", "fixture-key");

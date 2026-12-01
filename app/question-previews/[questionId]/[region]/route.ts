@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { FileUnavailableError, getOriginalFile } from "@/lib/files";
 import { logError } from "@/lib/logger";
@@ -14,7 +15,16 @@ const SIDE_PADDING = 4;
 
 const unavailable = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 
-export async function GET(_request: Request, { params }: { params: Promise<{ questionId: string; region: string }> }) {
+// Every card on an exam page loads its screenshot. The browser keeps one for 5 minutes, then asks again with its ETag;
+// an unchanged screenshot is answered 304 without reading or rendering the PDF. "private": a shared cache never keeps it.
+const CACHE_CONTROL = "private, max-age=300, must-revalidate";
+// Changes when anything that shapes the image does: the question, the stored file, the region, or how it is drawn.
+const RENDER_VERSION = "2";
+const etagOf = (questionId: string, storageKey: string, index: string, bounds: unknown) =>
+  `"${createHash("sha256").update(JSON.stringify([RENDER_VERSION, questionId, storageKey, index, bounds])).digest("base64url").slice(0, 27)}"`;
+const matches = (header: string | null, etag: string) => Boolean(header) && header!.split(",").some(value => value.trim().replace(/^W\//, "") === etag);
+
+export async function GET(request: Request, { params }: { params: Promise<{ questionId: string; region: string }> }) {
   const { questionId, region } = await params;
   if (!/^\d{1,4}$/.test(region)) return unavailable();
   let task: ReturnType<typeof openPdfForRendering> | undefined;
@@ -25,6 +35,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ que
     });
     const bounds = readQuestionRegions(question?.sourceRegions)[Number(region) - 1];
     if (!question || !bounds) return unavailable();
+    // Only after every access check above (a published exam's question, not excluded, not corrected) is the browser's
+    // copy confirmed; the PDF is then neither read nor rendered.
+    const etag = etagOf(questionId, question.file.storageKey, region, bounds);
+    if (matches(request.headers.get("if-none-match"), etag)) {
+      return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": CACHE_CONTROL } });
+    }
     const { record, bytes } = await getOriginalFile(question.fileId);
     if (record.storageKey !== question.file.storageKey) return unavailable();
     task = openPdfForRendering(bytes);
@@ -44,7 +60,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ que
     try {
       await page.render({ canvasContext: canvas.context, viewport, transform: [1, 0, 0, 1, -left * scale, -top * scale], annotationMode: 0 }).promise;
       return new Response(new Uint8Array(canvas.canvas.toBuffer("image/png")), {
-        headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+        headers: { "Content-Type": "image/png", "Cache-Control": CACHE_CONTROL, ETag: etag, "X-Content-Type-Options": "nosniff" },
       });
     } finally {
       factory.destroy(canvas);

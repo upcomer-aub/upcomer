@@ -52,6 +52,7 @@ type LogEvent =
   | "logout_failed"
   | "unauthorized_access"
   | "my_courses_add_failed"
+  | "my_courses_remove_failed"
   | "my_courses_retrieval_failed"
   | "upload_rejected"
   | "upload_storage_failed"
@@ -225,6 +226,7 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   unauthorized_access: "warn",
   logout_failed: "error",
   my_courses_add_failed: "error",
+  my_courses_remove_failed: "error",
   my_courses_retrieval_failed: "error",
   // Member 2: course discovery
   course_catalog_retrieval_failed: "error",

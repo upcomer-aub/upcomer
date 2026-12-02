@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Fix list I3: the admin home links to every admin area, and only an admin may open it.
 const { requireAdmin } = vi.hoisted(() => ({ requireAdmin: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireAdmin }));
+// Task 2 (C7): the admin home also counts what waits in each queue; keep that off the database here.
+vi.mock("@/lib/admin-overview", () => ({ getAdminOverview: vi.fn().mockResolvedValue({ submissions: null, questionReports: null, adviceReports: null, processing: null }) }));
 import AdminPage from "@/app/admin/page";
 
 beforeEach(() => { requireAdmin.mockReset().mockResolvedValue({ id: "admin-1", role: "ADMIN" }); });

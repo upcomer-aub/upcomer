@@ -18,7 +18,8 @@ export function courseInitials(code: string) {
 }
 
 type Courses = Awaited<ReturnType<typeof getCatalogCourses>>;
-export function CourseList({ courses, emptyMessage }: { courses: Courses; emptyMessage: string }) {
+// Task 2 (C8): an optional action per course (My Courses offers "Remove"); the catalog passes none.
+export function CourseList({ courses, emptyMessage, action }: { courses: Courses; emptyMessage: string; action?: (course: Courses[number]) => React.ReactNode }) {
   if (!courses.length) return <p className="card muted">{emptyMessage}</p>;
   return <div className="list">{courses.map(course => <article className="card course-card" data-tone={courseTone(course.code)} key={course.id}>
     <div className="course-card-top">
@@ -31,5 +32,6 @@ export function CourseList({ courses, emptyMessage }: { courses: Courses; emptyM
       {course.professors.length > 0 && <p className="chip"><Icon name="user" size={14} />{course.professors.map(item => item.professor.name).join(", ")}</p>}
     </div>
     <Link className="button button-arrow" href={`/courses/${course.id}`}>Open Course</Link>
+    {action?.(course)}
   </article>)}</div>;
 }

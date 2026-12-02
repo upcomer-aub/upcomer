@@ -34,7 +34,7 @@ export default async function QuestionReportsPage({ searchParams }: { searchPara
   await requireAdmin("/admin/reports");
   const { page: requestedPage, resolved, dismissed, error } = await searchParams;
   const { items, total, reportCount, page, totalPages } = await getReportQueue(Number(requestedPage ?? 1));
-  return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Question Reports</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Question Reports</h1>
     <p className="muted">Questions students reported from the Upcomer Exam, reported longest ago first. Reports of the same question are shown together.</p>
     <p className="muted">Resolve a question once it is corrected; dismiss its reports when nothing is wrong. Either way the reports close, and students can report the question again.</p>
     {error ? <p className="notice error" role="alert">{message(error)}</p>

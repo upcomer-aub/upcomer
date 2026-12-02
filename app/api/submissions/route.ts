@@ -1,8 +1,9 @@
 import { getCurrentUser } from "@/lib/auth";
+import { processExamFile } from "@/lib/exam-processing";
 import { logError } from "@/lib/logger";
 import { saveSubmission, submissionMessage } from "@/lib/submissions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-rules";
-import { parseUploadForm, UploadError } from "@/lib/uploads";
+import { parseUploadForm, saveUpload, UploadError } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
@@ -53,7 +54,17 @@ export async function POST(request: Request) {
   const context = { courseId, resourceCategory: category, userId: user.id };
   try {
     const { file, ...fields } = parseUploadForm(form);
-    await saveSubmission(user.id, { ...fields, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    const input = { ...fields, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    // Task 2 (no one approves their own work): only the session's role decides, never a form field. An admin's file is
+    // saved like an admin upload (POST /api/admin/uploads): published at once and, for an exam, processed. Everyone
+    // else's waits as PENDING for an admin's review. The /submit page already sends admins to the admin upload pages;
+    // this branch covers a direct post.
+    if (user.role === "ADMIN") {
+      const record = await saveUpload(input);
+      if (record.category === "EXAM") await processExamFile(record.id);
+      return see(reply, `/courses/${encodeURIComponent(record.courseId)}/${record.category === "EXAM" ? "exams" : "materials"}`);
+    }
+    await saveSubmission(user.id, input);
     return see(reply, "/my-submissions?submitted=1");
   } catch (error) {
     if (error instanceof UploadError) {

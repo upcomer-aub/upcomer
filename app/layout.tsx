@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import { AuthLinks } from "@/components/auth-links";
 import { Icon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentUser } from "@/lib/auth";
@@ -34,7 +35,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <nav className="site-nav" aria-label="Account">
         {user
           ? <>{user.role === "ADMIN" && <><Link href="/admin">Admin</Link><Link href="/admin/submissions">Review</Link><Link href="/admin/monitoring">Monitoring</Link></>}<Link href="/my-courses"><Icon name="book" size={16} className="nav-label-optional" />My Courses</Link><Link href="/profile"><Icon name="user" size={16} className="nav-label-optional" />Profile</Link><form action={logOutAction}><button type="submit"><Icon name="logout" size={16} className="nav-label-optional" />Log out</button></form></>
-          : <><Link href="/login">Log in</Link><Link className="nav-cta" href="/signup">Sign up</Link></>}
+          : <AuthLinks />}
       </nav>
       <ThemeToggle />
     </div>

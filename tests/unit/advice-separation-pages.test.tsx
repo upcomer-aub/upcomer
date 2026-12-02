@@ -36,6 +36,8 @@ vi.mock("@/lib/personal-order", () => ({ getPersonalOrder: mocks.getPersonalOrde
 vi.mock("@/lib/question-progress-actions", () => ({ markQuestionAction: vi.fn() }));
 vi.mock("@/lib/question-report-actions", () => ({ reportQuestionAction: vi.fn() }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction: vi.fn() }));
+// Task 2 (C6): the course page asks whether a logged-in student already has the course; keep that off the database here.
+vi.mock("@/lib/my-courses", () => ({ isInMyCourses: vi.fn().mockResolvedValue(false) }));
 import CoursePage from "@/app/courses/[courseId]/page";
 vi.mock("@/lib/advice-reports", () => ({ getOpenReportedAdviceIds: async () => new Set<string>() }));
 import AdvicePage from "@/app/courses/[courseId]/advice/page";

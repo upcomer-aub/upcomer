@@ -6,6 +6,8 @@ const { getCourseById, addCourseAction } = vi.hoisted(() => ({ getCourseById: vi
 vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/courses", () => ({ getCourseById }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction }));
+// Task 2: the page now reads the session to offer each role its own "share a file" action; these tests see a visitor.
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn().mockResolvedValue(null) }));
 import CoursePage from "@/app/courses/[courseId]/page";
 
 const course = {

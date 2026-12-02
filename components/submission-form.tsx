@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { FileMetadataFields } from "@/components/file-metadata-fields";
 import { CONFIRM_DETECTED_TYPE, detectExamType, type DetectedExamType } from "@/lib/exam-type-detection";
+import type { OfferedExamType } from "@/lib/file-metadata-rules";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-rules";
 import type { UploadCourseOption } from "@/lib/uploads";
 
@@ -18,16 +19,17 @@ const NOT_SENT = "The file could not be sent. Check your connection and try agai
 // caught before it is sent. The server checks every rule again. Only one message shows at a time, and none while sending.
 // The exam type is pre-selected from the chosen file's name until the student chooses one. An exam sent without a type is
 // refused with the type detected from its name or first pages, pre-selected here to confirm (`initialDetected` without
-// JavaScript); a guess is never saved.
-export function SubmissionForm({ courses, terms, initialCourseId = "", initialCategory = "EXAM", initialError = "", initialDetected = null }: {
+// JavaScript); a guess is never saved. `initialExamType`: a type given by the course's "Share an exam" link (the exam chosen
+// there), pre-selected as chosen, without a "Detected" note. Nothing else pre-selects a type.
+export function SubmissionForm({ courses, terms, initialCourseId = "", initialCategory = "EXAM", initialError = "", initialDetected = null, initialExamType }: {
   courses: UploadCourseOption[]; terms: { id: string; name: string }[]; initialCourseId?: string; initialCategory?: Category; initialError?: string;
-  initialDetected?: DetectedExamType | null;
+  initialDetected?: DetectedExamType | null; initialExamType?: OfferedExamType;
 }) {
   const [category, setCategory] = useState<Category>(initialCategory);
   const [error, setError] = useState(initialError);
   const [sending, setSending] = useState(false);
-  const [examType, setExamType] = useState<string>(initialDetected?.type ?? "");
-  const [chosen, setChosen] = useState(false);
+  const [examType, setExamType] = useState<string>(initialDetected?.type ?? initialExamType ?? "");
+  const [chosen, setChosen] = useState(!initialDetected && Boolean(initialExamType));
   const [detected, setDetected] = useState<DetectedExamType | null>(initialDetected);
   const suggest = (found: DetectedExamType | null) => {
     setDetected(found);

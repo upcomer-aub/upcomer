@@ -180,7 +180,8 @@ test("when two admins review the same submission, the second one is told it was 
     await logInAsAdmin(otherPage);
     await otherPage.goto("/admin/submissions");
     await queueItem(page, files.race.title).getByRole("button", { name: `Publish ${files.race.title}` }).click();
-    await expect(page).toHaveURL(/\?published=1$/);
+    // Task 2 (C3): this paper's fixture has no numbered questions, so the queue now says that processing found none.
+    await expect(page).toHaveURL(/\?published=1&processing=failed&reason=no_questions$/);
 
     // The second admin's page still shows it; their rejection must not overwrite the publish.
     await queueItem(otherPage, files.race.title).getByLabel(`Reason for rejecting ${files.race.title}`).fill("Duplicate");

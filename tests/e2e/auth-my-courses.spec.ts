@@ -67,9 +67,11 @@ test("a student signs up, logs in, adds a course to My Courses, and logs out", a
   await expect(page).toHaveURL(/\/courses\/course-eece350\?added=1$/);
   await expect(page.getByText("Added to My Courses.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add to My Courses" }).click();
-  await expect(page).toHaveURL(/\/courses\/course-eece350\?added=already$/);
-  await expect(page.getByText("Already in My Courses.")).toBeVisible();
+  // Task 2 (C6): once added, the course page says so instead of offering "Add" again (the "Already in My Courses." reply
+  // to a repeated add is covered in tests/unit/add-to-my-courses.test.tsx).
+  await page.goto("/courses/course-eece350");
+  await expect(page.getByRole("button", { name: "Add to My Courses" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "In My Courses" }).getByRole("link", { name: "Open My Courses" })).toHaveAttribute("href", "/my-courses");
 
   await page.getByRole("link", { name: "My Courses" }).first().click();
   await expect(page.locator("article")).toHaveCount(1);

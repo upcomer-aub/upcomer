@@ -15,7 +15,7 @@ export default async function AdminFilesPage({ searchParams }: { searchParams: P
   const typeMissing = type === "missing";
   const [files, courses] = await Promise.all([getAdminFiles(courseId || undefined, { typeMissing }), getUploadOptions()]);
   const unknownCourse = Boolean(courseId) && !courses.some(course => course.id === courseId);
-  return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Files</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Files</h1>
     <p className="muted">Tag each exam and material with its course, professor, year, term, topic, and type.</p>
     <FileMetadataNotice {...notice} />
     {notice.cleanup === "1" && <p className="notice" role="alert">The file was removed, but old storage cleanup needs an administrator&apos;s attention. Check monitoring.</p>}

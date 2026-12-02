@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { getProcessingOutcome } from "@/lib/exam-precheck";
 import { reviewSubmission } from "@/lib/submission-review";
 
 const ROUTE = "/admin/submissions";
@@ -14,8 +15,15 @@ function back(formData: FormData, outcome: string) {
 
 export async function publishSubmissionAction(formData: FormData) {
   const admin = await requireAdmin(ROUTE);
-  const result = await reviewSubmission(admin.id, "publish", String(formData.get("id") ?? ""));
-  redirect(back(formData, result.ok ? "published=1" : `error=${result.error}`));
+  const id = String(formData.get("id") ?? "");
+  const result = await reviewSubmission(admin.id, "publish", id);
+  if (!result.ok) redirect(back(formData, `error=${result.error}`));
+  // Task 2 (C3, QA 5.1): never claim questions were added when none were. An exam is processed while it is published, so
+  // its run is finished here. When it failed, the queue says so with the reason (a fixed code, never file content); any
+  // other outcome keeps the usual "Published" address and notice.
+  const outcome = await getProcessingOutcome(id);
+  const failed = outcome && !outcome.ok ? `&processing=failed&reason=${encodeURIComponent(outcome.reason)}` : "";
+  redirect(back(formData, `published=1${failed}`));
 }
 
 export async function rejectSubmissionAction(formData: FormData) {

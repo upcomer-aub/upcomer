@@ -7,6 +7,8 @@ const { getCourseById, getCourseExams, getCourseMaterials } = vi.hoisted(() => (
 // A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
 vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/courses", () => ({ getCourseById, getCourseExams, getCourseMaterials }));
+// Task 2: the page now reads the session to offer each role its own "share a file" action; these tests see a visitor.
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn().mockResolvedValue(null) }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 import CoursePage from "@/app/courses/[courseId]/page";
 import ExamsPage from "@/app/courses/[courseId]/exams/page";

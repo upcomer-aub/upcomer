@@ -24,7 +24,7 @@ export default async function AdminQuestionsPage({ searchParams }: { searchParam
   const courses = await getQuestionBankOverview(aiExamPipelineEnabled());
   const rebuiltCourse = courses.find(course => course.id === rebuilt);
   const refreshedCourse = courses.find(course => course.id === screenshots);
-  return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Question Bank</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Question Bank</h1>
     <p className="muted">Regroup and rank also cleans recognized exam instructions from existing entries, preserves admin edits and exclusions, and rebuilds the rankings. Use Correct Questions to review ambiguous entries.</p>
     <p className="muted">Extracted questions are grouped and ranked after each paper is processed. Regroup a course here after fixing its papers or questions.</p>
     {error && <p className="notice error" role="alert">{errors[error] ?? processingReason(error, errors.unexpected)}</p>}

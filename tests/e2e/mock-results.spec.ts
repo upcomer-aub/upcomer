@@ -14,6 +14,7 @@ const student = { id: `qa-res-a-${stamp}`, email: `qa-res-a-${stamp}@mail.aub.ed
 const other = { id: `qa-res-b-${stamp}`, email: `qa-res-b-${stamp}@mail.aub.edu`, name: "Other Student" };
 const markedId = `qa-res-marked-${stamp}`;
 const openId = `qa-res-open-${stamp}`;
+const unkeyedId = `qa-res-unkeyed-${stamp}`;
 const exam = (id: string) => `/courses/${courseId}/mock-exams/${id}`;
 
 const db = new PrismaClient();
@@ -31,6 +32,11 @@ test.beforeAll(async () => {
     { position: 4, topic: "DNS", text: `Define a zone ${stamp}`, outcome: "UNANSWERED", matchedPoints: [], missedPoints: ["authority"], feedback: 'You did not answer. A full answer covers: "authority".' },
     { position: 5, topic: "DNS", text: `State the record types ${stamp}`, outcome: "NO_KEY", matchedPoints: [], missedPoints: [], feedback: "This question has no answer key yet, so your answer was not marked." },
   ].map(question => ({ ...question, outcome: question.outcome as MarkOutcome })).map(question => ({ paperCount: 1, totalPapers: 2, sourcePapers: [], answer: question.outcome === "UNANSWERED" ? null : "An answer.", markedAt: now, ...question })) } } });
+  // Fix list M6: an exam where nothing could be marked has no score to explain.
+  await db.mockExam.create({ data: { ...base, id: unkeyedId, length: 2, status: "SUBMITTED", submittedAt: now, markedAt: now, questions: { create: [1, 2].map(position => ({
+    position, topic: "DNS", text: `Unkeyed question ${position} ${stamp}`, paperCount: 1, totalPapers: 1, sourcePapers: [], answer: "An answer.", markedAt: now,
+    outcome: "NO_KEY" as MarkOutcome, matchedPoints: [], missedPoints: [], feedback: "This question has no answer key yet, so your answer was not marked.",
+  })) } } });
   await db.mockExam.create({ data: { ...base, id: openId, length: 3, status: "IN_PROGRESS", questions: { create: [1, 2, 3].map(position => ({
     position, text: `Open question ${position} ${stamp}`, paperCount: 1, totalPapers: 1, sourcePapers: [],
   })) } } });
@@ -65,6 +71,7 @@ test("the results report's score and topic breakdown match the marked answers (a
   // 4 marked: 1 correct; key points covered (1 + 0.5 + 0 + 0) / 4 = 38%.
   await expect(page.locator("[data-score]")).toHaveText("1 of 4 marked questions fully correct · 38% of the key points covered");
   await expect(page.locator("[data-not-marked]")).toContainText("1 of 5 questions was not marked, because it has no answer key.");
+  await expect(page.locator("[data-score-basis]")).toBeVisible();
   // Weakest first: DNS (0%) before TCP (75%).
   await expect(page.locator("tbody tr th")).toHaveText(["DNS", "TCP"]);
   await expect(row(page, "DNS")).toHaveText(["3", "0", "0", "1", "1", "1", "0%"]);
@@ -73,6 +80,13 @@ test("the results report's score and topic breakdown match the marked answers (a
   await expect(page.locator('[data-missed="2"]')).toContainText('Missed: "congestion avoidance"');
   await expect(page.locator('[data-missed="4"]')).toContainText("You did not answer.");
   await expect(page.locator('[data-unmarked="5"]')).toContainText("no answer key yet");
+});
+
+test("an exam with nothing marked says so and does not explain a score it does not have", async ({ page }) => {
+  await logIn(page, student.email);
+  await page.goto(`${exam(unkeyedId)}/results`);
+  await expect(page.locator("[data-score]")).toHaveText("None of the questions could be marked, because none has an answer key yet.");
+  await expect(page.locator("[data-score-basis]")).toHaveCount(0);
 });
 
 test("an exam still in progress has no results yet, and the exams list links only marked exams to results", async ({ page }) => {

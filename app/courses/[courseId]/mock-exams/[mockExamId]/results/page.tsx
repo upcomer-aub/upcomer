@@ -50,7 +50,8 @@ export default async function MockResultsPage({ params, searchParams }: {
         : <p data-score>None of the questions could be marked, because none has an answer key yet.</p>}
       <p className="muted">{OUTCOME_LABELS.CORRECT} {report.counts.CORRECT} · {OUTCOME_LABELS.PARTIAL} {report.counts.PARTIAL} · {OUTCOME_LABELS.INCORRECT} {report.counts.INCORRECT} · {OUTCOME_LABELS.UNANSWERED} {report.counts.UNANSWERED}</p>
       {notMarked > 0 && <p className="muted" data-not-marked>{notMarked} of {report.questions} {report.questions === 1 ? "question" : "questions"} {notMarked === 1 ? "was" : "were"} not marked, because {notMarked === 1 ? "it has" : "they have"} no answer key. {notMarked === 1 ? "It does" : "They do"} not count in the score.</p>}
-      <p className="muted">The score reflects how many of the rubric points written or approved by an admin your answers covered.</p>
+      {/* Fix list M6: only when there is a score to explain. */}
+      {report.marked > 0 && <p className="muted" data-score-basis>The score reflects how many of the rubric points written or approved by an admin your answers covered.</p>}
     </section>
     <section aria-labelledby="topics">
       <h2 id="topics">By topic</h2>

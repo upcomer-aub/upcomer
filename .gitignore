@@ -5,6 +5,9 @@ playwright-report/
 test-results/
 .env
 .env.local
+# Database URLs for the live (Railway) site and the wipe-test database; never commit.
+.env.railway
+.env.test
 *.tsbuildinfo
 public/uploads/exams/
 public/uploads/materials/

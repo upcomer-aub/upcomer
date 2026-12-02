@@ -1,5 +1,6 @@
 // Demo catalog for `npm run db:seed-demo`: AUB-style faculties and courses, and fictional people.
-// Every name below is invented; none refers to a real professor or student.
+// Every name below is invented and refers to no real professor or student, except CMPS271's professor, a real
+// instructor added on request.
 
 // A faculty with this code is reused when it already exists (from the normal seed or the admin pages);
 // otherwise it is created with the demo ID and removed again by --reset.
@@ -13,7 +14,8 @@ export const DEMO_FACULTIES = [
 ] as const;
 
 export type FacultyCode = (typeof DEMO_FACULTIES)[number]["code"];
-export type DemoCourse = { code: string; name: string; faculty: FacultyCode; topics: string[] };
+// fixedProfessors: the course is taught by exactly these professors instead of generated ones.
+export type DemoCourse = { code: string; name: string; faculty: FacultyCode; topics: string[]; fixedProfessors?: { id: string; name: string }[] };
 
 // Codes are already in the catalog's normalized form (no spaces, upper case). Engineering stays under 20 courses
 // in total with the seeded ones, so a faculty filter still fits on one catalog page.
@@ -34,11 +36,12 @@ export const DEMO_COURSES: DemoCourse[] = [
   { code: "CHEN311", name: "Chemical Process Principles", faculty: "ENG", topics: ["Material Balances", "Energy Balances", "Reactive Systems", "Phase Equilibrium", "Recycle and Purge"] },
   { code: "INDE301", name: "Operations Research I", faculty: "ENG", topics: ["Linear Programming", "Simplex Method", "Duality", "Transportation Problems", "Network Models"] },
   { code: "ARCH201", name: "Architectural Design Studio I", faculty: "ENG", topics: ["Site Analysis", "Massing Studies", "Spatial Composition", "Precedent Studies", "Design Review"] },
-  // Faculty of Arts and Sciences (27)
+  // Faculty of Arts and Sciences (28)
   { code: "CMPS200", name: "Introduction to Programming", faculty: "FAS", topics: ["Python Basics", "Conditionals and Loops", "Lists and Dictionaries", "Functions", "File Handling"] },
   { code: "CMPS211", name: "Discrete Structures", faculty: "FAS", topics: ["Propositional Logic", "Proof Techniques", "Sets and Functions", "Counting", "Graphs"] },
   { code: "CMPS215", name: "Theory of Computation", faculty: "FAS", topics: ["Finite Automata", "Regular Expressions", "Context-Free Grammars", "Turing Machines", "Decidability"] },
   { code: "CMPS256", name: "Advanced Programming and Data Structures", faculty: "FAS", topics: ["Object-Oriented Design", "Linked Lists", "Stacks and Queues", "Binary Search Trees", "Hash Tables"] },
+  { code: "CMPS271", name: "Principles of Software Engineering", faculty: "FAS", topics: ["Agile and Scrum", "Software Testing", "Microservices", "Security", "DevOps"], fixedProfessors: [{ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Noureddine" }] },
   { code: "CMPS272", name: "Operating Systems", faculty: "FAS", topics: ["Processes and Threads", "CPU Scheduling", "Synchronization", "Memory Management", "File Systems"] },
   { code: "CMPS277", name: "Database Systems", faculty: "FAS", topics: ["Relational Model", "SQL Queries", "Normalization", "Indexing", "Transactions"] },
   { code: "MATH101", name: "Calculus and Analytic Geometry I", faculty: "FAS", topics: ["Limits", "Derivatives", "Applications of Derivatives", "Integrals", "Fundamental Theorem of Calculus"] },

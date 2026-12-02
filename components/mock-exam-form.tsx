@@ -61,6 +61,6 @@ export function MockExamForm({ courseId, options }: { courseId: string; options:
         <p className="muted">Up to half of the exam. Only generated questions of the chosen topics and difficulty are used; the rest come from past papers.</p>
       </div>
       : <p className="muted">You have no generated practice questions for this course. <Link href={`/courses/${courseId}/practice/generated`}>Generate some</Link> to mix them into a mock exam.</p>}
-    <button className="button" type="submit" disabled={pending}>{pending ? "Generating…" : "Generate mock exam"}</button>
+    <button className="button button-lg" type="submit" disabled={pending}>{pending ? "Generating…" : "Generate mock exam"}</button>
   </form>;
 }

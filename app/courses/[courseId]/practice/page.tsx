@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
+import { Icon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getCourseById } from "@/lib/courses";
@@ -33,10 +34,10 @@ export default async function PracticePage({ params, searchParams }: {
   const questions = personalizeQuestions(exam.questions, paperTopics, profile).questions;
   const pages = Math.max(1, Math.ceil(questions.length / 20));
   const page = Math.min(pages, Math.max(1, Number.parseInt(notice.page ?? "1", 10) || 1));
-  return <><Link className="back" href={`/courses/${courseId}`}>Back to {course.code}</Link>
+  return <><Link className="back" href={`/courses/${courseId}`}><Icon name="back" size={15} />Back to {course.code}</Link>
     <span className="eyebrow">{course.code}</span><h1>Question practice</h1>
     <p className="muted">Attempt a question, check your work, then record how you did. Outcomes are self-reported, not automatically graded. Marking a question done is separate.</p>
-    <p className="catalog-links"><Link href={`/courses/${courseId}/exam?order=personal`}>Your exam order</Link>{tagged && <Link href={`/courses/${courseId}/confidence`}>Rate your topics</Link>}<Link href={`/courses/${courseId}/topics`}>Your topics</Link><Link href={`${route}/generated`}>Generate practice questions</Link></p>
+    <p className="catalog-links"><Link href={`/courses/${courseId}/exam?order=personal`}><Icon name="layers" size={15} />Your exam order</Link>{tagged && <Link href={`/courses/${courseId}/confidence`}><Icon name="target" size={15} />Rate your topics</Link>}<Link href={`/courses/${courseId}/topics`}><Icon name="compass" size={15} />Your topics</Link><Link href={`${route}/generated`}><Icon name="sparkle" size={15} />Generate practice questions</Link></p>
     {notice.saved === "1" && <p className="notice" role="status">Practice outcome saved. Your course profile and priorities are updated.</p>}
     {notice.error && <p className="notice error" role="alert">{practiceMessage(notice.error)}</p>}
     {!questions.length && <p className="card muted">No published questions are ready for practice yet.</p>}

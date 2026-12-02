@@ -205,11 +205,17 @@ describe("the mock exam sitting page (US-45)", () => {
     expect(html).toMatch(/data-kind="generated"[\s\S]*<p class="muted" data-source="true">Generated practice question<\/p>/);
     expect(html.match(/data-source="true"/g)).toHaveLength(1);
   });
+  it("tidies the question text for display only: split capitals, spaces before punctuation, one option per line", async () => {
+    mocks.getMockExam.mockResolvedValue(exam({ questions: [{ ...pastPaper, text: "What are the L oans ? A) one B) two" }, generated] }));
+    expect(await examPage()).toContain(">What are the Loans?\nA) one\nB) two</p>");
+  });
   it("shows a question as its text card even when it has a PDF screenshot", async () => {
     const sourcePreview = { questionId: "q-1", fileId: "file-1", regions: [{ page: 2, left: 10, top: 20, right: 300, bottom: 80 }] };
     mocks.getMockExam.mockResolvedValue(exam({ questions: [{ ...pastPaper, sourcePreview }, generated] }));
     const html = await examPage();
-    expect(html).toMatch(/<p class="[^"]*paper[^"]*">Explain the handshake\.\na\) SYN\nb\) ACK<\/p>/);
+    expect(html).toMatch(/<p class="[^"]*questionText[^"]*">Explain the handshake\.\na\) SYN\nb\) ACK<\/p>/);
+    // In the app's own style, not the white paper frame of a screenshot.
+    expect(html).not.toMatch(/class="[^"]*_paper_/);
     expect(html).not.toContain("data-question-preview");
     expect(html).not.toContain("/question-previews/");
     expect(html).not.toContain("<img");

@@ -1,11 +1,12 @@
 import Link from "next/link";
-import paper from "@/components/question-paper.module.css";
 import { notFound } from "next/navigation";
+import styles from "@/components/mock-exam-sitting.module.css";
 import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
 import { allowResultsRead, getMockResults } from "@/lib/mock-results";
 import { percent } from "@/lib/mock-results-rules";
+import { tidyQuestionText } from "@/lib/question-display";
 import { mockAiFeedbackAvailable } from "@/lib/mock-ai-feedback";
 import { mockAiFeedbackMessages } from "@/lib/mock-ai-feedback-rules";
 import { generateMockAiFeedbackAction } from "./feedback-action";
@@ -66,8 +67,8 @@ export default async function MockResultsPage({ params, searchParams }: {
       <h2 id="missed">What you missed</h2>
       {report.missed.length ? <ol className="list question-list">{report.missed.map(question => <li className="card" key={question.id} data-missed={question.position}>
         <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""} · {OUTCOME_LABELS[question.outcome!]}</span>
-        {/* As in the sitting, a mock exam question is always the text card, never the PDF screenshot. */}
-        <p className={paper.paper}>{question.text}</p>
+        {/* As in the sitting, a mock exam question is always text in the app's own style, never the PDF screenshot. */}
+        <p className={styles.questionText}>{tidyQuestionText(question.text)}</p>
         <p className="muted">Missed: {question.missedPoints.map(point => `"${point}"`).join("; ")}</p>
         {question.feedback && <p style={{ whiteSpace: "pre-wrap" }}>{question.feedback}</p>}
         <div id={`feedback-${question.id}`}>

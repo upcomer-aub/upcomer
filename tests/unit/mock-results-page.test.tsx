@@ -48,7 +48,8 @@ describe("results page", () => {
     ]);
     mocks.getMockResults.mockResolvedValue({ ok: true, exam: { id: "mock-1", courseId: "course-a", markedAt: new Date() }, report: withPreview });
     const html = await render();
-    expect(html).toMatch(/data-missed="2"[\s\S]*<p class="[^"]*paper[^"]*">Q2 text<\/p>/);
+    expect(html).toMatch(/data-missed="2"[\s\S]*<p class="[^"]*questionText[^"]*">Q2 text<\/p>/);
+    expect(html).not.toMatch(/class="[^"]*_paper_/);
     expect(html).not.toContain("data-question-preview");
     expect(html).not.toContain("/question-previews/");
     expect(html).not.toContain("<img");

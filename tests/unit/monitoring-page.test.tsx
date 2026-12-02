@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const { requireAdmin, getCurrentUser, getAlertStatus, getMonitoringSummary, getLogEntries, purgeOldEntries, getCatalogAdminData } = vi.hoisted(() => ({
@@ -85,6 +85,48 @@ describe("monitoring page", () => {
   it("lets a retrieval failure reach the error page", async () => {
     getMonitoringSummary.mockRejectedValue(new Error("database down"));
     await expect(MonitoringPage(query())).rejects.toThrow("database down");
+  });
+});
+
+describe("monitoring page links to Sentry", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const configure = () => {
+    vi.stubEnv("SENTRY_ORG_SLUG", "upcomer");
+    vi.stubEnv("SENTRY_PROJECT_ID", "4508123");
+    vi.stubEnv("SENTRY_ENVIRONMENT", "production");
+  };
+
+  it("shows no Sentry links when Sentry is not configured", async () => {
+    vi.stubEnv("SENTRY_ORG_SLUG", "");
+    vi.stubEnv("SENTRY_PROJECT_ID", "");
+    const html = await render();
+    expect(html).not.toContain("sentry.io");
+    expect(html).not.toContain("Open in Sentry");
+    expect(html).not.toContain("<th>Sentry</th>");
+  });
+  it("links to the issues and logs of the selected range, in a new tab", async () => {
+    configure();
+    getLogEntries.mockResolvedValue({ range: "7d", level: undefined, event: undefined, entries: [] });
+    const html = await render({ range: "7d" });
+    expect(html).toContain('data-testid="sentry-links"');
+    expect(html).toContain('href="https://upcomer.sentry.io/issues/?project=4508123&amp;environment=production&amp;statsPeriod=7d&amp;query=is%3Aunresolved" target="_blank" rel="noopener noreferrer">Open Sentry issues</a>');
+    expect(html).toContain('href="https://upcomer.sentry.io/explore/logs/?project=4508123&amp;environment=production&amp;statsPeriod=7d" target="_blank" rel="noopener noreferrer">Open Sentry logs</a>');
+  });
+  it("links each event to its issue (errors) or its logs (warnings), for the same range", async () => {
+    configure();
+    const html = await render();
+    // Summary (last 24 hours): the error event opens its issue, the warning opens its logs.
+    expect(html).toContain('href="https://upcomer.sentry.io/issues/?project=4508123&amp;environment=production&amp;statsPeriod=24h&amp;query=log_event%3Aphysical_file_not_found" target="_blank" rel="noopener noreferrer">Open in Sentry<span class="sr-only"> (physical_file_not_found)</span></a>');
+    expect(html).toContain('href="https://upcomer.sentry.io/explore/logs/?project=4508123&amp;environment=production&amp;statsPeriod=24h&amp;logsQuery=log_event%3Alogin_failed"');
+    // Summary rows and the recent entry each have a link.
+    expect(html.match(/>Open in Sentry</g)).toHaveLength(3);
+    expect(html.match(/<th>Sentry<\/th>/g)).toHaveLength(2);
+  });
+  it("still checks for an admin first", async () => {
+    configure();
+    requireAdmin.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(render()).rejects.toThrow("NEXT_REDIRECT");
+    expect(getLogEntries).not.toHaveBeenCalled();
   });
 });
 

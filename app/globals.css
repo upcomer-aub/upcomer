@@ -376,3 +376,6 @@ fieldset.checkbox-list > label:has(input:focus-visible) { outline: 2px solid var
 /* Actions on the error page. */
 .status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1.25rem; }
 .status-actions .button { margin: 0; }
+
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

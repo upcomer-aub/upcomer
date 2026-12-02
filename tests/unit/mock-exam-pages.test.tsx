@@ -195,11 +195,25 @@ describe("the mock exam sitting page (US-45)", () => {
     expect(html).toContain('<button class="button" type="submit" value="save" name="intent">Save progress</button>');
     expect(html).toContain('<button class="button" type="submit" value="submit" name="intent">Submit exam</button>');
   });
-  it("shows a past-paper question's evidence, and says a generated question appeared in no paper", async () => {
+  it("reads as its own exam: no source papers or counts, and a generated question is only labelled as one", async () => {
     const html = await examPage();
-    expect(html).toMatch(/data-kind="past-paper"[\s\S]*Appeared in 2 of 5 papers: Final \(2024\), Midterm \(2023\)/);
-    expect(html).toMatch(/data-kind="generated"[\s\S]*Generated practice question, based on Final 2025\. It did not appear in a past paper\./);
-    expect(html).not.toContain("Appeared in 0 of");
+    expect(html).toContain('data-kind="past-paper"');
+    expect(html).not.toContain("Appeared in");
+    expect(html).not.toContain("Final (2024)");
+    expect(html).not.toContain("Midterm (2023)");
+    expect(html).not.toContain("Final 2025");
+    expect(html).toMatch(/data-kind="generated"[\s\S]*<p class="muted" data-source="true">Generated practice question<\/p>/);
+    expect(html.match(/data-source="true"/g)).toHaveLength(1);
+  });
+  it("shows a question as its text card even when it has a PDF screenshot", async () => {
+    const sourcePreview = { questionId: "q-1", fileId: "file-1", regions: [{ page: 2, left: 10, top: 20, right: 300, bottom: 80 }] };
+    mocks.getMockExam.mockResolvedValue(exam({ questions: [{ ...pastPaper, sourcePreview }, generated] }));
+    const html = await examPage();
+    expect(html).toMatch(/<p class="[^"]*paper[^"]*">Explain the handshake\.\na\) SYN\nb\) ACK<\/p>/);
+    expect(html).not.toContain("data-question-preview");
+    expect(html).not.toContain("/question-previews/");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("Open original PDF");
   });
   it("locks a submitted exam: read-only answers and no buttons", async () => {
     mocks.getMockExam.mockResolvedValue(exam({ status: "SUBMITTED", submittedAt: new Date() }));

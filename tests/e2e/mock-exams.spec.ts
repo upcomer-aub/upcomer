@@ -123,7 +123,11 @@ test("a student chooses a topic, a length and a difficulty, and the exam follows
   await expect(questions(page)).toHaveCount(3);
   await expect(questions(page).locator(".eyebrow")).toHaveText([/Question 1 · TCP/, /Question 2 · TCP/, /Question 3 · TCP/]);
   expect((await shown(page)).sort()).toEqual(tcp.slice(0, 3).sort());
-  await expect(questions(page).first()).toContainText(`Appeared in 1 of 2 papers: TCP final ${stamp} (2024)`);
+  // A mock exam reads as its own exam: text questions only, with no source paper, count or screenshot.
+  await expect(questions(page).first()).not.toContainText("Appeared in");
+  await expect(questions(page).first()).not.toContainText(`TCP final ${stamp}`);
+  await expect(questions(page).locator("img")).toHaveCount(0);
+  await expect(questions(page).locator("[data-question-preview]")).toHaveCount(0);
 
   // Harder, same topic and length: the three most complex ones.
   await generate(page, { topics: ["TCP"], length: "3", difficulty: "Harder" });
@@ -329,7 +333,9 @@ test("generated practice questions are mixed in only when the student asks", asy
   await expect(questions(page).nth(0)).toHaveAttribute("data-kind", "past-paper");
   await expect(questions(page).nth(1)).toHaveAttribute("data-kind", "past-paper");
   await expect(page.locator('li[data-kind="generated"]')).toHaveCount(2);
-  await expect(questions(page).nth(2)).toContainText(`Generated practice question, based on TCP final ${stamp}. It did not appear in a past paper.`);
+  await expect(questions(page).nth(2).locator("[data-source]")).toHaveText("Generated practice question");
+  await expect(questions(page).nth(2)).not.toContainText(`TCP final ${stamp}`);
+  await expect(questions(page).nth(0).locator("[data-source]")).toHaveCount(0);
   const id = page.url().split("/").pop()!.split("?")[0];
   const rows = await db.mockExamQuestion.findMany({ where: { mockExamId: id, generatedQuestionId: { not: null } }, select: { generatedQuestion: { select: { userId: true } } } });
   expect(rows.map(row => row.generatedQuestion?.userId)).toEqual([students.a.id, students.a.id]);

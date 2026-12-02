@@ -103,6 +103,15 @@ describe("the mock exams page with exam types", () => {
   });
 });
 
+describe("the mock exams list", () => {
+  it("links a marked exam's results after a middle dot", async () => {
+    mocks.listMyMockExams.mockResolvedValue([row({ status: "SUBMITTED", submittedAt: new Date(), markedAt: new Date() })]);
+    const html = await listPage("final");
+    expect(html).toContain('created 2026-11-15 · <a href="/courses/course-a/mock-exams/mock-1/results">Results</a>');
+    expect(html).not.toContain(" ? ");
+  });
+});
+
 describe("the exam type field", () => {
   it("reloads the page for another exam, so the topics and counts follow it", () => {
     render(<MockExamForm courseId="course-a" options={options} examTypes={[exam1, final]} examType="FINAL" />);

@@ -90,8 +90,8 @@ export default async function ConsolidatedExamPage({ params, searchParams }: {
           {!user && <p className="muted">Logged-in students can mark questions done, continue where they stopped, and see a personal order.</p>}
           {!user && <p className="muted"><Link href={`/login?next=${encodeURIComponent(route)}`}>Log in</Link> to report a question that is wrong or grouped wrongly.</p>}
           {profileApplies
-            ? <PersonalExamView questions={shown} report={user ? { courseId, exam: examSlug, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, exam: examSlug, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />
-            : <ConsolidatedExamView sections={exam.sections} report={user ? { courseId, exam: examSlug, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, exam: examSlug, done, personal }} walkthrough={{ courseId, only: walkthroughOnly }} />}
+            ? <PersonalExamView questions={shown} report={user ? { courseId, exam: examSlug, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, exam: examSlug, done, personal }} walkthrough={{ courseId, exam: examSlug, only: walkthroughOnly }} />
+            : <ConsolidatedExamView sections={exam.sections} report={user ? { courseId, exam: examSlug, notice: cardNotice, reported: reportedGroups } : null} progress={done && { courseId, exam: examSlug, done, personal }} walkthrough={{ courseId, exam: examSlug, only: walkthroughOnly }} />}
         </>}
   </>;
 }

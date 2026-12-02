@@ -1,0 +1,736 @@
+{
+  "name": "full",
+  "measuredAt": "2026-12-02T14:09:49.796Z",
+  "commit": "6dcc6af611bd087ff07c33ef38f011bee3806c0f",
+  "coldMs": 255,
+  "normalUsers": 50,
+  "autosaveMeasured": true,
+  "runner": {
+    "region": "GitHub-hosted runner, region not published",
+    "os": "Linux"
+  },
+  "note": "Step test: 10, 25, 50, 100 and 200 students, 3 minutes each after a 30 s ramp, about 3 s of reading before each request, on commit 6dcc6af.",
+  "breakingPoint": {
+    "supported": 200,
+    "broke": null
+  },
+  "steps": [
+    {
+      "users": 10,
+      "perSecond": 3.238049006520228,
+      "errorRate": 0,
+      "p50": 111,
+      "p95": 136,
+      "p99": 193,
+      "requests": 587,
+      "failed": 0
+    },
+    {
+      "users": 25,
+      "perSecond": 7.6745035936167625,
+      "errorRate": 0,
+      "p50": 113,
+      "p95": 154,
+      "p99": 207,
+      "requests": 1512,
+      "failed": 0
+    },
+    {
+      "users": 50,
+      "perSecond": 14.859932925626357,
+      "errorRate": 0,
+      "p50": 109,
+      "p95": 163,
+      "p99": 207,
+      "requests": 3013,
+      "failed": 0
+    },
+    {
+      "users": 100,
+      "perSecond": 29.78598913086596,
+      "errorRate": 0,
+      "p50": 110,
+      "p95": 168,
+      "p99": 216,
+      "requests": 6007,
+      "failed": 0
+    },
+    {
+      "users": 200,
+      "perSecond": 58.36990933067148,
+      "errorRate": 0,
+      "p50": 113,
+      "p95": 227,
+      "p99": 692,
+      "requests": 11929,
+      "failed": 0
+    }
+  ],
+  "details": [
+    {
+      "users": 10,
+      "perSecond": 3.238049006520228,
+      "errorRate": 0,
+      "p50": 111,
+      "p95": 136,
+      "p99": 193,
+      "requests": 587,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: open",
+          "samples": 10,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 166,
+          "p95": 842,
+          "p99": 842,
+          "max": 842
+        },
+        {
+          "label": "login: submit",
+          "samples": 10,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 172,
+          "p95": 269,
+          "p99": 269,
+          "max": 269
+        },
+        {
+          "label": "page: advice",
+          "samples": 58,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 112,
+          "p95": 131,
+          "p99": 160,
+          "max": 160
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 63,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 105,
+          "p95": 161,
+          "p99": 181,
+          "max": 181
+        },
+        {
+          "label": "page: course",
+          "samples": 61,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 106,
+          "p95": 119,
+          "p99": 186,
+          "max": 186
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 57,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 120,
+          "p95": 193,
+          "p99": 243,
+          "max": 243
+        },
+        {
+          "label": "page: my courses",
+          "samples": 58,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 107,
+          "p95": 128,
+          "p99": 207,
+          "max": 207
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 59,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 120,
+          "p95": 140,
+          "p99": 143,
+          "max": 143
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 61,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 105,
+          "p95": 119,
+          "p99": 154,
+          "max": 154
+        },
+        {
+          "label": "page: question bank",
+          "samples": 60,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 111,
+          "p95": 123,
+          "p99": 165,
+          "max": 165
+        },
+        {
+          "label": "save: autosave",
+          "samples": 54,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 113,
+          "p95": 176,
+          "p99": 188,
+          "max": 188
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 56,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 111,
+          "p95": 173,
+          "p99": 217,
+          "max": 217
+        }
+      ],
+      "failures": {}
+    },
+    {
+      "users": 25,
+      "perSecond": 7.6745035936167625,
+      "errorRate": 0,
+      "p50": 113,
+      "p95": 154,
+      "p99": 207,
+      "requests": 1512,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: open",
+          "samples": 25,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 158,
+          "p95": 189,
+          "p99": 332,
+          "max": 332
+        },
+        {
+          "label": "login: submit",
+          "samples": 25,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 174,
+          "p95": 218,
+          "p99": 279,
+          "max": 279
+        },
+        {
+          "label": "page: advice",
+          "samples": 149,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 113,
+          "p95": 137,
+          "p99": 191,
+          "max": 203
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 162,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 106,
+          "p95": 155,
+          "p99": 194,
+          "max": 199
+        },
+        {
+          "label": "page: course",
+          "samples": 159,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 109,
+          "p95": 182,
+          "p99": 244,
+          "max": 348
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 146,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 122,
+          "p95": 199,
+          "p99": 262,
+          "max": 332
+        },
+        {
+          "label": "page: my courses",
+          "samples": 147,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 111,
+          "p95": 155,
+          "p99": 193,
+          "max": 222
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 153,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 123,
+          "p95": 142,
+          "p99": 229,
+          "max": 230
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 156,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 107,
+          "p95": 130,
+          "p99": 160,
+          "max": 176
+        },
+        {
+          "label": "page: question bank",
+          "samples": 155,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 112,
+          "p95": 133,
+          "p99": 213,
+          "max": 227
+        },
+        {
+          "label": "save: autosave",
+          "samples": 140,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 113,
+          "p95": 171,
+          "p99": 219,
+          "max": 395
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 145,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 171,
+          "p99": 186,
+          "max": 194
+        }
+      ],
+      "failures": {}
+    },
+    {
+      "users": 50,
+      "perSecond": 14.859932925626357,
+      "errorRate": 0,
+      "p50": 109,
+      "p95": 163,
+      "p99": 207,
+      "requests": 3013,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: open",
+          "samples": 50,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 160,
+          "p95": 261,
+          "p99": 1172,
+          "max": 1172
+        },
+        {
+          "label": "login: submit",
+          "samples": 50,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 173,
+          "p95": 287,
+          "p99": 352,
+          "max": 352
+        },
+        {
+          "label": "page: advice",
+          "samples": 299,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 108,
+          "p95": 163,
+          "p99": 226,
+          "max": 341
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 328,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 103,
+          "p95": 165,
+          "p99": 204,
+          "max": 220
+        },
+        {
+          "label": "page: course",
+          "samples": 325,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 105,
+          "p95": 129,
+          "p99": 209,
+          "max": 267
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 288,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 116,
+          "p95": 176,
+          "p99": 227,
+          "max": 386
+        },
+        {
+          "label": "page: my courses",
+          "samples": 292,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 106,
+          "p95": 174,
+          "p99": 194,
+          "max": 271
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 302,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 120,
+          "p95": 174,
+          "p99": 216,
+          "max": 429
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 310,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 104,
+          "p95": 135,
+          "p99": 209,
+          "max": 503
+        },
+        {
+          "label": "page: question bank",
+          "samples": 305,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 109,
+          "p95": 126,
+          "p99": 195,
+          "max": 594
+        },
+        {
+          "label": "save: autosave",
+          "samples": 280,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 166,
+          "p99": 278,
+          "max": 374
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 284,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 182,
+          "p99": 312,
+          "max": 909
+        }
+      ],
+      "failures": {}
+    },
+    {
+      "users": 100,
+      "perSecond": 29.78598913086596,
+      "errorRate": 0,
+      "p50": 110,
+      "p95": 168,
+      "p99": 216,
+      "requests": 6007,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: open",
+          "samples": 100,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 157,
+          "p95": 232,
+          "p99": 298,
+          "max": 332
+        },
+        {
+          "label": "login: submit",
+          "samples": 100,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 169,
+          "p95": 258,
+          "p99": 829,
+          "max": 1039
+        },
+        {
+          "label": "page: advice",
+          "samples": 593,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 160,
+          "p99": 209,
+          "max": 350
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 649,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 103,
+          "p95": 156,
+          "p99": 206,
+          "max": 1250
+        },
+        {
+          "label": "page: course",
+          "samples": 638,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 105,
+          "p95": 142,
+          "p99": 220,
+          "max": 934
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 575,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 119,
+          "p95": 191,
+          "p99": 214,
+          "max": 328
+        },
+        {
+          "label": "page: my courses",
+          "samples": 586,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 108,
+          "p95": 180,
+          "p99": 199,
+          "max": 222
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 601,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 120,
+          "p95": 182,
+          "p99": 239,
+          "max": 1202
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 629,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 105,
+          "p95": 134,
+          "p99": 212,
+          "max": 310
+        },
+        {
+          "label": "page: question bank",
+          "samples": 616,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 147,
+          "p99": 196,
+          "max": 864
+        },
+        {
+          "label": "save: autosave",
+          "samples": 556,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 165,
+          "p99": 235,
+          "max": 763
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 564,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 165,
+          "p99": 178,
+          "max": 285
+        }
+      ],
+      "failures": {}
+    },
+    {
+      "users": 200,
+      "perSecond": 58.36990933067148,
+      "errorRate": 0,
+      "p50": 113,
+      "p95": 227,
+      "p99": 692,
+      "requests": 11929,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: open",
+          "samples": 200,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 176,
+          "p95": 745,
+          "p99": 873,
+          "max": 961
+        },
+        {
+          "label": "login: submit",
+          "samples": 200,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 183,
+          "p95": 364,
+          "p99": 431,
+          "max": 467
+        },
+        {
+          "label": "page: advice",
+          "samples": 1185,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 111,
+          "p95": 204,
+          "p99": 431,
+          "max": 1028
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 1280,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 106,
+          "p95": 281,
+          "p99": 755,
+          "max": 1005
+        },
+        {
+          "label": "page: course",
+          "samples": 1265,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 108,
+          "p95": 238,
+          "p99": 860,
+          "max": 1172
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 1143,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 122,
+          "p95": 206,
+          "p99": 353,
+          "max": 1179
+        },
+        {
+          "label": "page: my courses",
+          "samples": 1167,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 110,
+          "p95": 193,
+          "p99": 462,
+          "max": 994
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 1206,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 124,
+          "p95": 247,
+          "p99": 635,
+          "max": 1098
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 1244,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 108,
+          "p95": 226,
+          "p99": 750,
+          "max": 883
+        },
+        {
+          "label": "page: question bank",
+          "samples": 1221,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 112,
+          "p95": 239,
+          "p99": 768,
+          "max": 1011
+        },
+        {
+          "label": "save: autosave",
+          "samples": 1100,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 113,
+          "p95": 172,
+          "p99": 233,
+          "max": 649
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 1118,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 112,
+          "p95": 177,
+          "p99": 234,
+          "max": 655
+        }
+      ],
+      "failures": {}
+    }
+  ]
+}

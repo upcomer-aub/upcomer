@@ -35,7 +35,7 @@ describe("--env-file", () => {
   it("takes DATABASE_URL from the file, replacing one already set", async () => {
     const file = path.join(dir, "target.env");
     await writeFile(file, "# target\nDATABASE_URL=\"postgresql://u:secret@target.example:5432/db\"\nOTHER=1\n");
-    const env: NodeJS.ProcessEnv = { DATABASE_URL: "postgresql://u:p@dev.example/db" };
+    const env: Record<string, string | undefined> = { DATABASE_URL: "postgresql://u:p@dev.example/db" };
     loadTargetEnv({ envFile: file }, env);
     expect(env.DATABASE_URL).toBe("postgresql://u:secret@target.example:5432/db");
     expect(env.OTHER).toBeUndefined();
@@ -44,7 +44,7 @@ describe("--env-file", () => {
   it("refuses a file without DATABASE_URL, or a missing file", async () => {
     const file = path.join(dir, "empty.env");
     await writeFile(file, "OTHER=1\nDATABASE_URL=\n");
-    const env: NodeJS.ProcessEnv = { DATABASE_URL: "postgresql://u:p@dev.example/db" };
+    const env: Record<string, string | undefined> = { DATABASE_URL: "postgresql://u:p@dev.example/db" };
     expect(() => loadTargetEnv({ envFile: file }, env)).toThrow(/has no DATABASE_URL/);
     expect(() => loadTargetEnv({ envFile: path.join(dir, "missing.env") }, env)).toThrow(/does not exist/);
     expect(env.DATABASE_URL).toBe("postgresql://u:p@dev.example/db");

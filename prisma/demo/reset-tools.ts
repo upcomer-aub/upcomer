@@ -27,7 +27,7 @@ export function parseArgs(argv: string[]): SeedDemoArgs {
 
 // With --env-file, DATABASE_URL comes from that file only (it replaces any value already set) and .env is not read.
 // Without it, .env is loaded as before.
-export function loadTargetEnv(args: Pick<SeedDemoArgs, "envFile">, env: NodeJS.ProcessEnv = process.env) {
+export function loadTargetEnv(args: Pick<SeedDemoArgs, "envFile">, env: Record<string, string | undefined> = process.env) {
   if (!args.envFile) {
     try {
       process.loadEnvFile?.(".env");

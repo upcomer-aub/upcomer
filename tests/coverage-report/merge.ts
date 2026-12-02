@@ -75,9 +75,9 @@ function keyed<T>(entries: [string, T][]) {
 
 function locate(file: FileCoverage): Located {
   return {
-    statements: keyed(Object.entries(file.statementMap).map(([id, range]) => [at(range), [range, file.s[id] ?? 0]])),
-    functions: keyed(Object.entries(file.fnMap).map(([id, fn]) => [at(fn.loc), [fn.name, fn.loc, file.f[id] ?? 0]])),
-    branches: keyed(Object.entries(file.b).map(([id, hits]) => [JSON.stringify([(file.branchMap[id] as { loc?: unknown } | undefined)?.loc ?? id, hits.length]), [file.branchMap[id], hits]])),
+    statements: keyed(Object.entries(file.statementMap).map(([id, range]): [string, [Range, number]] => [at(range), [range, file.s[id] ?? 0]])),
+    functions: keyed(Object.entries(file.fnMap).map(([id, fn]): [string, [string, Range, number]] => [at(fn.loc), [fn.name, fn.loc, file.f[id] ?? 0]])),
+    branches: keyed(Object.entries(file.b).map(([id, hits]): [string, [unknown, number[]]] => [JSON.stringify([(file.branchMap[id] as { loc?: unknown } | undefined)?.loc ?? id, hits.length]), [file.branchMap[id], hits]])),
   };
 }
 
@@ -96,9 +96,9 @@ const numbered = <T>(values: T[]) => Object.fromEntries(values.entries()) as Rec
 
 function mergeFile(left: FileCoverage, right: FileCoverage): { file: FileCoverage; different: number } {
   const a = locate(left), b = locate(right);
-  const statements = join(a.statements, b.statements, ([range, x], [, y]) => [range, x + y]);
-  const functions = join(a.functions, b.functions, ([name, range, x], [, , y]) => [name, range, x + y]);
-  const branches = join(a.branches, b.branches, ([map, x], [, y]) => [map, x.map((hits, index) => hits + y[index])]);
+  const statements = join(a.statements, b.statements, ([range, x], [, y]): [Range, number] => [range, x + y]);
+  const functions = join(a.functions, b.functions, ([name, range, x], [, , y]): [string, Range, number] => [name, range, x + y]);
+  const branches = join(a.branches, b.branches, ([map, x], [, y]): [unknown, number[]] => [map, x.map((hits, index) => hits + y[index])]);
   return {
     different: statements.different + functions.different + branches.different,
     file: {

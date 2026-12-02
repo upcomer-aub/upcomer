@@ -84,7 +84,7 @@ test("reworded questions appear once on the Upcomer Exam, with every paper count
   await expect(examQuestions(page).nth(2)).toContainText("What is the difference between TCP and IP?");
   // A visitor is asked to log in before reporting.
   await expect(page.getByText("Report a problem")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Log in", exact: true }).last()).toHaveAttribute("href", `/login?next=${encodeURIComponent(exam)}`);
+  await expect(page.getByRole("link", { name: "Log in", exact: true }).last()).toHaveAttribute("href", `/login?next=${encodeURIComponent(`${exam}?exam=final`)}`);
 });
 
 test("a student reports a wrong grouping, and the question then shows no second report form (US-23, fix list S3)", async ({ page }) => {
@@ -93,7 +93,7 @@ test("a student reports a wrong grouping, and the question then shows no second 
   await report(page, 1, /Different questions are shown as one/, note);
   // The action returns to #question-1; Next.js drops the fragment on a client-side redirect, so "at" names the question
   // and the notice is in its card (fix list L2).
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?reported=1&at=1(#question-1)?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&reported=1&at=1(#question-1)?$`));
   await expect(page.getByRole("status")).toContainText("Thanks, your report was sent.");
   await expect(page.locator("#question-1").getByRole("status")).toContainText("Thanks, your report was sent.");
   // The reported question has no form any more (a second report would only be refused); the others still have one.

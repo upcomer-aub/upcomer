@@ -129,14 +129,31 @@ test("question text and paper titles are shown as text, never run as HTML", asyn
 
 // The reference: Y is the course's exam papers with at least one non-excluded source entry; each stored group, in rank order, shows once with
 // X = its distinct papers among those, and is left out when it has none. Tiers by the share rule, the note under 5 papers.
-async function expected(courseId: string) {
-  const papers = new Set((await db.courseFile.findMany({ where: { courseId, category: "EXAM", questions: { some: { excludedFromBank: false } } }, select: { id: true } })).map(item => item.id));
+// For one exam type ("Which exam?"), Y and X count only that type's papers, and the order is by X, then the newest year
+// of those papers, then rank.
+async function expected(courseId: string, examType?: "FINAL" | "MIDTERM") {
+  const rows = await db.courseFile.findMany({
+    where: { courseId, category: "EXAM", questions: { some: { excludedFromBank: false } }, ...(examType && { examType }) }, select: { id: true, year: true },
+  });
+  const papers = new Set(rows.map(item => item.id));
+  const years = new Map(rows.map(item => [item.id, item.year ?? 0]));
   const groups = await db.questionGroup.findMany({ where: { courseId, questions: { some: { excludedFromBank: false } } }, orderBy: { rank: "asc" }, include: { questions: { where: { excludedFromBank: false }, select: { fileId: true } } } });
-  const questions = groups
-    .map(group => ({ key: group.normalizedText, papers: [...new Set(group.questions.map(item => item.fileId).filter(id => papers.has(id)))].sort() }))
-    .filter(item => item.papers.length)
-    .map(item => ({ ...item, tier: item.papers.length * 2 >= papers.size ? "VERY_LIKELY" : item.papers.length * 4 >= papers.size ? "LIKELY" : "RARE" }));
+  const counted = groups
+    .map(group => ({ key: group.normalizedText, rank: group.rank, papers: [...new Set(group.questions.map(item => item.fileId).filter(id => papers.has(id)))].sort() }))
+    .filter(item => item.papers.length);
+  const newest = (item: { papers: string[] }) => Math.max(0, ...item.papers.map(id => years.get(id) ?? 0));
+  const ordered = examType ? [...counted].sort((a, b) => b.papers.length - a.papers.length || newest(b) - newest(a) || a.rank - b.rank) : counted;
+  const questions = ordered
+    .map(({ key, papers: ids }) => ({ key, papers: ids, tier: ids.length * 2 >= papers.size ? "VERY_LIKELY" : ids.length * 4 >= papers.size ? "LIKELY" : "RARE" }));
   return { total: papers.size, questions };
+}
+
+// The exam types the course offers (as lib/exam-type-choice.ts counts them): the types of its counted exam papers.
+async function typesOf(courseId: string) {
+  const rows = await db.courseFile.findMany({
+    where: { courseId, category: "EXAM", questions: { some: { excludedFromBank: false } }, examType: { in: ["MIDTERM", "FINAL"] } }, select: { examType: true }, distinct: ["examType"],
+  });
+  return (["MIDTERM", "FINAL"] as const).filter(type => rows.some(row => row.examType === type));
 }
 
 async function shown(page: Page) {
@@ -148,9 +165,23 @@ async function shown(page: Page) {
   })));
 }
 
+// With no typed paper, the page counts every paper. With exam types, each type's page (?exam=final) matches that type's
+// reference; the page without a choice shows the only type, or asks which exam and lists nothing.
 async function compare(page: Page, courseId: string, context: string) {
-  const reference = await expected(courseId);
-  await page.goto(examUrl(courseId));
+  const types = await typesOf(courseId);
+  if (!types.length) return compareOne(page, courseId, undefined, context);
+  if (types.length === 1) await compareOne(page, courseId, types[0], `${context}, no exam chosen`, examUrl(courseId));
+  else {
+    await page.goto(examUrl(courseId));
+    await expect(page.getByRole("navigation", { name: "Which exam are you studying for?" }).getByRole("link"), context).toHaveCount(types.length);
+    await expect(page.locator("li[data-tier]"), context).toHaveCount(0);
+  }
+  for (const type of types) await compareOne(page, courseId, type, `${context}, ${type}`);
+}
+
+async function compareOne(page: Page, courseId: string, examType: "FINAL" | "MIDTERM" | undefined, context: string, url?: string) {
+  const reference = await expected(courseId, examType);
+  await page.goto(url ?? (examType ? `${examUrl(courseId)}?exam=${examType.toLowerCase()}` : examUrl(courseId)));
   const items = await shown(page);
   if (reference.total === 0) await expect(page.getByText("No exam papers have been processed for this course yet."), context).toBeVisible();
   else if (!reference.questions.length) await expect(page.getByText("still being prepared"), context).toBeVisible();

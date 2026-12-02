@@ -5,7 +5,7 @@
   "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46926083551",
   "users": 275,
   "minutes": 30,
-  "note": "Half of N (550). 30 minutes measured after a 30 s ramp; 3 s ± 1 s before each request. p95 and errors stayed flat: nothing climbed. Perf memory was not read for the soak window; Railway showed 0.43 GB at most over the concurrency climb.",
+  "note": "Half of N (550). 30 minutes measured after a 30 s ramp; 3 s ± 1 s before each request. p95 and errors stayed flat, and perf's memory stayed at 0.33–0.39 GB (no leak); perf's CPU averaged 0.45 of its 2 vCPUs, peak 1.2. Nothing climbed.",
   "windows": [
     {
       "name": "whole 30 min",
@@ -119,5 +119,14 @@
       "p99": 209,
       "errorRate": 0
     }
-  ]
+  ],
+  "perf": {
+    "memoryGb": [
+      0.33,
+      0.39
+    ],
+    "cpuAverageVcpu": 0.45,
+    "cpuPeakVcpu": 1.2,
+    "source": "Railway metrics for the soak window"
+  }
 }

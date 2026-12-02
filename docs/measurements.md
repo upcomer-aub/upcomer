@@ -226,7 +226,7 @@ The probe checks every 5 s, so every time is exact to about 5 s. The health endp
 | End (minutes 25–30) | 87.9 | 112 ms | 166 ms | 209 ms | 0% |
 | Whole 30 minutes | 88.0 | 113 ms | 170 ms | 214 ms | 0% |
 
-**Nothing climbed:** per 5 minutes, p95 was 179, 167, 171, 170, 167 and 166 ms; the first window is the only higher one, the warm-up after the ramp. Requests per second held at 87–88.5. Not measured: perf's memory during the soak window (Railway showed 0.43 GB at most across the whole concurrency climb, at up to 600 students), and the runner's CPU (the summary step crashed on the 160,000 samples after the run, a bug in the summary since fixed; the requests were all recorded).
+**Nothing climbed:** per 5 minutes, p95 was 179, 167, 171, 170, 167 and 166 ms; the first window is the only higher one, the warm-up after the ramp. Requests per second held at 87–88.5. **Perf itself (Railway):** memory 0.33–0.39 GB and flat through the 30 minutes, so no leak; CPU averaged 0.45 of its 2 vCPUs, peak 1.2. Not measured: the runner's CPU (the summary step crashed on the 160,000 samples after the run, a bug in the summary since fixed; the requests were all recorded).
 
 **AI unavailable:** with the AI features switched off, each AI page should say the feature is unavailable and every other page should work.
 

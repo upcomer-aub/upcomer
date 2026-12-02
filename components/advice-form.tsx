@@ -33,29 +33,29 @@ export function AdviceForm({ courseId, options }: { courseId: string; options: A
   const values = state.values;
   const [kind, setKind] = useState<AdviceScopeName>((values?.scopeKind as AdviceScopeName) ?? "COURSE");
   useEffect(() => { if (state.status === "published") setKind("COURSE"); }, [state]);
-  return <form action={formAction}>
+  return <form className="card form" action={formAction}>
     <input type="hidden" name="courseId" value={courseId} />
     {state.status === "published" && <p role="status">Your advice was published.</p>}
     {state.status === "error" && <p role="alert">{adviceMessage(state.error ?? "unexpected")}</p>}
-    <label>What is it about?
+    <label className="field">What is it about?
       <select name="scopeKind" value={kind} onChange={event => setKind(event.target.value as AdviceScopeName)}>
         {ADVICE_SCOPE_KINDS.map(item => <option key={item} value={item}>{SCOPE_LABELS[item]}</option>)}
       </select>
     </label>
     <Target kind={kind} options={options} value={values?.scopeKind === kind ? values.scopeValue : ""} />
-    <label>Title
+    <label className="field">Title
       <input name="title" defaultValue={values?.title ?? ""} maxLength={ADVICE_TITLE_MAX_LENGTH} required />
     </label>
-    <label>Your advice
+    <label className="field">Your advice
       <textarea name="body" defaultValue={values?.body ?? ""} maxLength={ADVICE_BODY_MAX_LENGTH} rows={6} required />
     </label>
-    <label>Helpful link (optional, must start with https://)
+    <label className="field">Helpful link (optional, must start with https://)
       <input type="url" name="resourceUrl" defaultValue={values?.resourceUrl ?? ""} placeholder="https://" />
     </label>
-    <label>Link name (optional)
+    <label className="field">Link name (optional)
       <input name="resourceTitle" defaultValue={values?.resourceTitle ?? ""} maxLength={ADVICE_LINK_TITLE_MAX_LENGTH} />
     </label>
-    <label><input type="checkbox" name="isAnonymous" defaultChecked={values?.isAnonymous ?? false} /> Publish anonymously (your name is hidden from students)</label>
+    <label className="check-field"><input type="checkbox" name="isAnonymous" defaultChecked={values?.isAnonymous ?? false} /> Publish anonymously (your name is hidden from students)</label>
     <button className="button" type="submit" disabled={pending}>{pending ? "Publishing…" : "Publish advice"}</button>
   </form>;
 }

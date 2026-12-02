@@ -1,0 +1,114 @@
+{
+  "measuredAt": "2026-12-02T16:18:25Z",
+  "commit": "6dcc6af611bd087ff07c33ef38f011bee3806c0f",
+  "n": 550,
+  "firstFailing": 600,
+  "missed": "p95",
+  "perSecondAtN": 173,
+  "p95AtN": 566,
+  "errorRateAtN": 0,
+  "bottleneck": "the app's CPU. Railway showed perf's CPU at 2.20 of its 2 vCPUs (maxed) while memory peaked at 0.43 GB; the load generator stayed at or under 24% CPU; at 600 students there were no errors, no timeouts and no slow queries, and every page slowed by the same amount, as a queue for one shared CPU does.",
+  "fix": "cache the pages every student of a course sees the same (catalog, course, previous exams, question bank) so most requests skip rendering and the database; a second app replica would also roughly double the CPU.",
+  "steps": [
+    {
+      "users": 10,
+      "perSecond": 3.2,
+      "p50": 111,
+      "p95": 136,
+      "p99": 193,
+      "errorRate": 0,
+      "runnerCpuMax": null,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46895813718"
+    },
+    {
+      "users": 25,
+      "perSecond": 7.7,
+      "p50": 113,
+      "p95": 154,
+      "p99": 207,
+      "errorRate": 0,
+      "runnerCpuMax": null,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46895813718"
+    },
+    {
+      "users": 50,
+      "perSecond": 14.9,
+      "p50": 109,
+      "p95": 163,
+      "p99": 207,
+      "errorRate": 0,
+      "runnerCpuMax": null,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46895813718"
+    },
+    {
+      "users": 100,
+      "perSecond": 29.8,
+      "p50": 110,
+      "p95": 168,
+      "p99": 216,
+      "errorRate": 0,
+      "runnerCpuMax": null,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46895813718"
+    },
+    {
+      "users": 200,
+      "perSecond": 58.4,
+      "p50": 113,
+      "p95": 227,
+      "p99": 692,
+      "errorRate": 0,
+      "runnerCpuMax": null,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46895813718"
+    },
+    {
+      "users": 300,
+      "perSecond": 99.2,
+      "p50": 27,
+      "p95": 57,
+      "p99": 146,
+      "errorRate": 0,
+      "runnerCpuMax": 0.23,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46919882156"
+    },
+    {
+      "users": 400,
+      "perSecond": 131.4,
+      "p50": 32,
+      "p95": 119,
+      "p99": 233,
+      "errorRate": 0,
+      "runnerCpuMax": 0.24,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46919882156"
+    },
+    {
+      "users": 500,
+      "perSecond": 158,
+      "p50": 125,
+      "p95": 310,
+      "p99": 501,
+      "errorRate": 0,
+      "runnerCpuMax": 0.18,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46922597656"
+    },
+    {
+      "users": 550,
+      "perSecond": 173,
+      "p50": 57,
+      "p95": 566,
+      "p99": 2342,
+      "errorRate": 0,
+      "runnerCpuMax": 0.19,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46923526686"
+    },
+    {
+      "users": 600,
+      "perSecond": 178,
+      "p50": 165,
+      "p95": 1381,
+      "p99": 2039,
+      "errorRate": 0,
+      "runnerCpuMax": 0.2,
+      "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46919882156"
+    }
+  ]
+}

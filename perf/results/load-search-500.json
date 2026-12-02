@@ -1,0 +1,169 @@
+{
+  "name": "search-500",
+  "measuredAt": "2026-12-02T16:12:41.520Z",
+  "commit": "3d18b0336a845e47dc1fcadad3e2ef6663b2420c",
+  "coldMs": 247,
+  "normalUsers": 50,
+  "autosaveMeasured": true,
+  "runner": {
+    "region": "GitHub-hosted runners, region not published",
+    "os": "Linux",
+    "count": 1
+  },
+  "note": "Narrowing N between 400 (met) and 600 (missed): 500 students.",
+  "breakingPoint": {
+    "supported": 500,
+    "broke": null
+  },
+  "steps": [
+    {
+      "users": 500,
+      "perSecond": 157.97047498930453,
+      "errorRate": 0,
+      "p50": 125,
+      "p95": 310,
+      "p99": 501,
+      "requests": 28432,
+      "failed": 0,
+      "runnerCpuAverage": 0.06784042513646471,
+      "runnerCpuMax": 0.18204804045512013,
+      "runnerMemoryMax": 0.14584063477446063,
+      "window": {
+        "from": "2026-12-02T16:09:06.964Z",
+        "to": "2026-12-02T16:12:06.964Z"
+      }
+    }
+  ],
+  "details": [
+    {
+      "users": 500,
+      "perSecond": 157.97047498930453,
+      "errorRate": 0,
+      "p50": 125,
+      "p95": 310,
+      "p99": 501,
+      "requests": 28432,
+      "failed": 0,
+      "labels": [
+        {
+          "label": "login: submit",
+          "samples": 13,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 193,
+          "p95": 267,
+          "p99": 267,
+          "max": 267
+        },
+        {
+          "label": "page: advice",
+          "samples": 2868,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 123,
+          "p95": 294,
+          "p99": 448,
+          "max": 1298
+        },
+        {
+          "label": "page: catalog search",
+          "samples": 2823,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 113,
+          "p95": 285,
+          "p99": 490,
+          "max": 1177
+        },
+        {
+          "label": "page: course",
+          "samples": 2842,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 117,
+          "p95": 306,
+          "p99": 548,
+          "max": 1327
+        },
+        {
+          "label": "page: mock exam",
+          "samples": 2837,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 134,
+          "p95": 329,
+          "p99": 515,
+          "max": 1159
+        },
+        {
+          "label": "page: my courses",
+          "samples": 2853,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 121,
+          "p95": 299,
+          "p99": 492,
+          "max": 1279
+        },
+        {
+          "label": "page: ordered exam",
+          "samples": 2876,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 141,
+          "p95": 347,
+          "p99": 533,
+          "max": 1157
+        },
+        {
+          "label": "page: previous exams",
+          "samples": 2869,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 118,
+          "p95": 292,
+          "p99": 518,
+          "max": 1283
+        },
+        {
+          "label": "page: question bank",
+          "samples": 2866,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 126,
+          "p95": 289,
+          "p99": 495,
+          "max": 1272
+        },
+        {
+          "label": "save: autosave",
+          "samples": 2791,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 121,
+          "p95": 222,
+          "p99": 330,
+          "max": 569
+        },
+        {
+          "label": "save: mock exam form",
+          "samples": 2807,
+          "failed": 0,
+          "errorRate": 0,
+          "p50": 119,
+          "p95": 198,
+          "p99": 289,
+          "max": 1023
+        }
+      ],
+      "failures": {},
+      "runnerCpuAverage": 0.06784042513646471,
+      "runnerCpuMax": 0.18204804045512013,
+      "runnerMemoryMax": 0.14584063477446063,
+      "window": {
+        "from": "2026-12-02T16:09:06.964Z",
+        "to": "2026-12-02T16:12:06.964Z"
+      }
+    }
+  ]
+}

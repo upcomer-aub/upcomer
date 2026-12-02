@@ -10,11 +10,16 @@ import { parseJtl, summarizeStep, type StepSummary } from "./jtl";
 // step, and writes perf-output/load-<kind>.json with each step's numbers. Reads perf/request.json:
 // { kind: "smoke" | "full" | "soak", url, users? (soak) }. Run by .github/workflows/perf.yml, never on a laptop.
 
+// think: the mean pause before each request, as a student reads the page (± 1 s). The smoke test only checks that every
+// request works, so it pauses less and gets through the whole loop in its short steps.
 const PLANS = {
-  smoke: { steps: [1, 5], seconds: 30, rampup: 5 },
-  full: { steps: [10, 25, 50, 100, 200], seconds: 180, rampup: 30 },
-  soak: { steps: [0], seconds: 1800, rampup: 60 },
+  smoke: { steps: [1, 5], seconds: 30, rampup: 5, think: 1000 },
+  full: { steps: [10, 25, 50, 100, 200], seconds: 180, rampup: 30, think: 3000 },
+  soak: { steps: [0], seconds: 1800, rampup: 60, think: 3000 },
 } as const;
+// Every loop makes each of these; a step that misses one did not measure what it claims to.
+const LOOP_LABELS = ["page: catalog search", "page: course", "page: previous exams", "page: question bank", "page: ordered exam",
+  "page: advice", "page: my courses", "page: mock exam", "save: mock exam form", "save: autosave"];
 const NORMAL_USERS = 50;
 const REST_MS = 20_000;
 const END_TO_END_P95_MS = 1000, ERROR_RATE = 0.01;
@@ -67,11 +72,14 @@ async function main() {
     const jtl = path.join("perf-output", `${request.kind}-${users}.jtl`);
     const log = path.join("perf-output", `${request.kind}-${users}.log`);
     await run("jmeter", ["-n", "-t", "perf/jmeter/upcomer.jmx", "-l", jtl, "-j", log, `-Jhost=${new URL(base).hostname}`, `-Jusers=${users}`,
-      `-Jrampup=${Math.min(plan.rampup, users)}`, `-Jduration=${plan.seconds + Math.min(plan.rampup, users)}`, `-Jautosave=${autosave}`,
+      `-Jrampup=${Math.min(plan.rampup, users)}`, `-Jduration=${plan.seconds + Math.min(plan.rampup, users)}`, `-Jautosave=${autosave}`, `-Jthink=${plan.think}`,
       "-Jjmeter.save.saveservice.output_format=csv", "-Jjmeter.save.saveservice.url=false", "-Jjmeter.save.saveservice.samplerData=false"]);
     // A thread that crashes records nothing more, so its step would look faster and error-free. Such a step is not reported.
     if ((await readFile(log, "utf8")).includes("Uncaught Exception")) throw new Error(`A JMeter thread crashed at ${users} students; see ${log}.`);
-    const step = summarizeStep(users, parseJtl(await readFile(jtl, "utf8")));
+    const samples = parseJtl(await readFile(jtl, "utf8"));
+    const missing = LOOP_LABELS.filter(label => !samples.some(sample => sample.label === label));
+    if (missing.length) throw new Error(`At ${users} students the step never reached: ${missing.join(", ")}.`);
+    const step = summarizeStep(users, samples);
     results.push(step);
     console.log(`${users} students: ${step.perSecond.toFixed(1)} req/s, page p95 ${step.p95} ms, errors ${(step.errorRate * 100).toFixed(2)}%`);
   }

@@ -100,6 +100,7 @@ VISIT = (
               + status("200") + contains("Saved", '"ok":true'))
     + '</hashTree>')
 
+# At the thread group's level, so JMeter pauses before every request, not once per loop: a student reads each page.
 THINK = ('<GaussianRandomTimer guiclass="GaussianRandomTimerGui" testclass="GaussianRandomTimer" testname="Think time">'
          f'{sp("ConstantTimer.delay", "${__P(think,3000)}")}{sp("RandomTimer.range", "1000")}</GaussianRandomTimer><hashTree/>')
 
@@ -133,7 +134,7 @@ PLAN = ('<?xml version="1.0" encoding="UTF-8"?>\n<!--\n'
         '  Upcomer load test (Task 4). Written by perf/jmeter/build.py; do not edit by hand. Run by perf/load.ts on a GitHub Actions\n'
         '  runner against the perf environment only. Each virtual student logs in once (perf-NNN, made by npm run perf:seed), then\n'
         '  loops: catalog search, course pages, question bank, advice, My Courses, their mock exam, a "Save progress" form and an\n'
-        '  autosave, with think time. Every page checks its status and its content. Properties: host, users, rampup, duration, think,\n'
+        '  autosave, pausing about think ms before each request. Every page checks its status and its content. Properties: host, users, rampup, duration, think,\n'
         '  autosave (the action ID perf/load.ts finds), course, code. The password comes from PERF_STUDENT_PASSWORD in the environment.\n-->\n'
         '<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>'
         '<TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Upcomer students">' + bp("TestPlan.functional_mode", False)

@@ -1,1 +1,1 @@
-{ "kind": "overhead", "note": "Cost of collecting the measurements, on a GitHub runner with its own database." }
+{ "kind": "overhead", "note": "Cost of collecting the measurements, on a GitHub runner with its own database.", "attempt": 2 }

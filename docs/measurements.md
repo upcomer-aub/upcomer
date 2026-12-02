@@ -2,7 +2,7 @@
 
 Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, where it comes from, and its target. Targets were confirmed on 2026-12-01.
 
-**Status:** collection, the Performance page, coverage and the load and reliability tools are built. Load and reliability results are added once the perf environment exists.
+**Status:** collection, the Performance page and coverage are built; the load, concurrency, soak and reliability results below were measured on the `perf` environment on 2026-12-02.
 
 ## Targets
 
@@ -19,7 +19,7 @@ Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, w
 | Slowest DB queries | Where the database is slow | Queries over 200 ms, grouped by SQL operation and table | Prisma query events | Top 5, each with a fix idea |
 | Page experience | How the page feels in a real browser | 75th percentile of LCP, INP and CLS per page | Web Vitals | "Good": LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 |
 
-**Normal load is 50 virtual users with think time** (confirmed). Assumption: one large course of about 300 students the night before an exam, with about 1 in 6 active at once (300 ÷ 6 = 50). It is an estimate, not a measurement of real usage. 100 and 200 users are stress levels: they are reported, and the targets are not expected to hold there.
+**Normal load is 50 virtual users with think time** (confirmed). Assumption: one large course of about 300 students the night before an exam, with about 1 in 6 active at once (300 ÷ 6 = 50). It is an estimate, not a measurement of real usage. Higher numbers are stress levels; how far above normal load the targets still hold is the concurrency result below (550 students).
 
 ## Rules used everywhere
 
@@ -35,7 +35,7 @@ Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, w
 | | Live demo | `perf` environment | Load generator |
 | --- | --- | --- | --- |
 | Host | Railway | Railway, same project, own environment | GitHub Actions runner |
-| Region | `iad` (US East) | `iad` (to be created) | Recorded in each summary |
+| Region | `iad` (US East) | `iad` | Not published by GitHub |
 | Database | Railway Postgres 18, same project | Its own Railway Postgres, in `iad`; must also be 18 | n/a |
 
 Load tests run only against `perf`, never against the live demo or its database. The live database is Railway Postgres, not Neon; `PERFORMANCE_RELIABILITY_REPORT.md` on the unmerged branch `performance-reliability-sprint-5` says otherwise and is wrong on that point.
@@ -64,6 +64,41 @@ Target: under 5 ms per request, and nothing on a request waits for the database.
 | `/courses/[courseId]` (database) | 25.84 ms | 26.47 ms | +0.62 ms | 24.97 ms | 25.42 ms | +0.45 ms |
 
 The added time is under 1 ms. Rounds of the same setting differ by up to about 1 ms, so this is the limit of what the test can resolve, not an exact cost.
+
+## Load and concurrency (perf)
+
+All on the `perf` environment (Railway, `iad`: app 2 vCPU, its own Postgres 18), app commit `6dcc6af` (the same app code as `3d18b03`, which only changed the seed). The load comes from JMeter on GitHub-hosted runners (4 CPUs, 16 GB). One virtual student logs in once with its own account (`perf-NNN`), then loops: catalog search, course, previous exams, question bank, ordered exam, advice, My Courses, their mock exam, a "Save progress" form and the countdown's autosave, pausing 3 s ± 1 s before every request. Every page checks its status and content. End-to-end times include the network; the network from a runner to perf was about 80 ms on the runner of the full test and about 20 ms on the step-up runners, which is why the full test's p50 is higher at fewer students.
+
+### Headline
+
+**Upcomer serves 550 concurrent students with an end-to-end page p95 of 566 ms and 0% errors** (173 requests per second). At 600 students page p95 was 1381 ms, over the 1 s target; errors stayed at 0%. N is pinned to within 50 students (9% of N).
+
+**What ran out: the app's CPU.** Railway shows perf's CPU peaking at 2.20 of its 2 vCPUs (maxed) while its memory peaked at 0.43 GB. The runners stayed at or under 24% CPU and 15% memory, so the load generator did not limit any step. Other signs that the app's CPU was the limit: no errors, no timeouts and no slow database queries at 600; the requests per second stopped growing in step with the students (1.5× the students from 400 to 600 gave 1.35× the requests); and every page slowed by the same amount, which is what a queue for one shared CPU looks like, not one slow query.
+
+**One fix idea for raising N:** cache the pages every student sees the same (catalog, course, previous exams, question bank are the same for every student of a course) with `unstable_cache` and tag invalidation on admin edits, so most requests skip rendering and the database. Running two app replicas behind Railway's load balancer would roughly double the CPU as well, but costs money; the cache costs nothing.
+
+### Every step
+
+| Students | Requests/s | p50 | p95 | p99 | Errors | Runner CPU avg / max | Target met | Run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 | 3.2 | 111 ms | 136 ms | 193 ms | 0.00% | not recorded* | yes | full |
+| 25 | 7.7 | 113 ms | 154 ms | 207 ms | 0.00% | not recorded* | yes | full |
+| 50 | 14.9 | 109 ms | 163 ms | 207 ms | 0.00% | not recorded* | yes | full |
+| 100 | 29.8 | 110 ms | 168 ms | 216 ms | 0.00% | not recorded* | yes | full |
+| 200 | 58.4 | 113 ms | 227 ms | 692 ms | 0.00% | not recorded* | yes | full |
+| 300 | 99.2 | 27 ms | 57 ms | 146 ms | 0.00% | 6% / 23% | yes | step-up |
+| 400 | 131.4 | 32 ms | 119 ms | 233 ms | 0.00% | 6% / 24% | yes | step-up |
+| 500 | 158.0 | 125 ms | 310 ms | 501 ms | 0.00% | 7% / 18% | yes | search |
+| **550 = N** | **173.0** | 57 ms | **566 ms** | 2342 ms | **0.00%** | 8% / 19% | **yes** | search |
+| 600 | 178.0 | 165 ms | 1381 ms | 2039 ms | 0.00% | 9% / 20% | **no: p95** | step-up |
+
+\* The full test ran before the runner's CPU was recorded. Its heaviest step (200 students, 58 requests/s) asked the runner for a third of the 300-student step's work, which used at most 23%, so it cannot have been limited by the runner.
+
+Perf's own CPU and memory were not read per step; Railway's peak over the whole climb is given above. The full test's numbers are from 3 minutes including the 30 s ramp; the step-up and search steps measure only the 3 minutes after the ramp and a 10 s grace (students arrive at most 10 a second, as each login costs a bcrypt hash).
+
+**How N was found:** the full test ([run 46895813718](https://github.com/upcomer-aub/upcomer/actions/runs/46895813718)) at 10 to 200 students; the step-up test ([run 46919882156](https://github.com/upcomer-aub/upcomer/actions/runs/46919882156)) at 300, 400, 600, stopping at the first miss; then a binary search at 500 ([run 46922597656](https://github.com/upcomer-aub/upcomer/actions/runs/46922597656)) and 550 ([run 46923526686](https://github.com/upcomer-aub/upcomer/actions/runs/46923526686)), 3 minutes each, until the gap was within 10% of N. Results: `perf/results/load-full.json`, `load-stepup.json`, `load-search-500.json`, `load-search-550.json`. Tools: `perf/load.ts` (smoke, full), `perf/stepup.ts` (step-up, search, soak; 1 to 4 runners, merged per step).
+
+**Against Railway's own numbers (full test):** Railway counted 23,831 requests and 0 errors; the test's 23,048 page and save requests, plus 2 login requests for each of the 385 students and the dozen start-up checks, give the same total. Railway's p95 (at most 267 ms) is above the test's 227 ms at 200 students although the test includes the network, because Railway's covers every request, logins included (opening the login page had p95 745 ms at 200 students), and is the worst of its short windows, while the test's is pages only over the whole step.
 
 ## Test coverage
 

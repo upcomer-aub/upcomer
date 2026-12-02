@@ -54,6 +54,17 @@ The Postgres versions differ: live is 18 and `perf` must be 18, while the CI tes
 
 The two runners always start their own server on `127.0.0.1:3000`, so they cannot measure `perf` as they are.
 
+## Cost of collecting the measurements
+
+Target: under 5 ms per request, and nothing on a request waits for the database. Measured on a GitHub runner with its own Postgres ([run 46826731196](https://github.com/upcomer-aub/upcomer/actions/runs/46826731196), `perf/results/overhead.json`): the same production build with `METRICS=off` and on, in turns, 3 rounds of 20 s at 40 requests per second per page; medians of the rounds.
+
+| Page | Mean, off | Mean, on | Added | p50, off | p50, on | Added |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/login` (no database) | 22.50 ms | 22.44 ms | -0.06 ms | 21.96 ms | 21.60 ms | -0.36 ms |
+| `/courses/[courseId]` (database) | 25.84 ms | 26.47 ms | +0.62 ms | 24.97 ms | 25.42 ms | +0.45 ms |
+
+The added time is under 1 ms. Rounds of the same setting differ by up to about 1 ms, so this is the limit of what the test can resolve, not an exact cost.
+
 ## Test coverage
 
 Coverage is the share of code that the automated tests run. It shows code no test reaches; it does not show that a test checks the right thing.

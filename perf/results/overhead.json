@@ -1,0 +1,109 @@
+{
+  "measuredAt": "2026-12-02T06:48:24.094Z",
+  "commit": "3b7ffba9427d9091f49043c04063b23c6dd82c83",
+  "rounds": 3,
+  "secondsEach": 20,
+  "ratePerSecond": 40,
+  "rows": [
+    {
+      "path": "/login",
+      "offMean": 22.499699121249968,
+      "onMean": 22.44470212249999,
+      "offP50": 21.956368,
+      "onP50": 21.596286
+    },
+    {
+      "path": "/courses/course-eece350",
+      "offMean": 25.84426982375001,
+      "onMean": 26.468958628750038,
+      "offP50": 24.972301,
+      "onP50": 25.421697
+    }
+  ],
+  "runs": [
+    {
+      "metrics": "off",
+      "path": "/login",
+      "mean": 22.499699121249968,
+      "p50": 21.956368,
+      "count": 800
+    },
+    {
+      "metrics": "off",
+      "path": "/courses/course-eece350",
+      "mean": 26.285908108749986,
+      "p50": 24.972301,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/login",
+      "mean": 21.860387113750008,
+      "p50": 21.077381,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/courses/course-eece350",
+      "mean": 25.840954270000044,
+      "p50": 25.109608,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/login",
+      "mean": 22.702202470000003,
+      "p50": 21.853641,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/courses/course-eece350",
+      "mean": 26.62004217875002,
+      "p50": 25.846987,
+      "count": 800
+    },
+    {
+      "metrics": "off",
+      "path": "/login",
+      "mean": 22.16333886875002,
+      "p50": 21.445107,
+      "count": 800
+    },
+    {
+      "metrics": "off",
+      "path": "/courses/course-eece350",
+      "mean": 25.696276423749975,
+      "p50": 25.070143,
+      "count": 800
+    },
+    {
+      "metrics": "off",
+      "path": "/login",
+      "mean": 23.318903574999993,
+      "p50": 22.038305,
+      "count": 800
+    },
+    {
+      "metrics": "off",
+      "path": "/courses/course-eece350",
+      "mean": 25.84426982375001,
+      "p50": 24.871128,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/login",
+      "mean": 22.44470212249999,
+      "p50": 21.596286,
+      "count": 800
+    },
+    {
+      "metrics": "on",
+      "path": "/courses/course-eece350",
+      "mean": 26.468958628750038,
+      "p50": 25.421697,
+      "count": 800
+    }
+  ]
+}

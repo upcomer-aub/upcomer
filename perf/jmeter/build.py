@@ -90,12 +90,13 @@ VISIT = (
     + sampler("save: mock exam form", EXAM, "POST", [("${saveAction}", ""), ("courseId", COURSE), ("mockExamId", "${user}-mock"),
                                                      ("intent", "save"), ("answer_${user}-q1", "Load test answer ${__time(,)}")],
               children=status("303") + contains("Saved", "saved=1", "Assertion.response_headers"))
-    # The countdown's autosave, as the browser sends it: the action ID in a header and the form in React's encoding.
+    # The countdown's autosave, as the browser sends it: the action ID in a header and the form in React's encoding (React 19
+    # names the form's fields _1_<name> and the argument list 0=["$K1"]).
     + '<IfController guiclass="IfControllerPanel" testclass="IfController" testname="When the autosave action was found">'
     + sp("IfController.condition", '${__groovy(props.get("autosave") ? true : false,)}') + bp("IfController.evaluateAll", False)
     + bp("IfController.useExpression", True) + '</IfController><hashTree>'
-    + sampler("save: autosave", EXAM, "POST", [("1_courseId", COURSE), ("1_mockExamId", "${user}-mock"), ("1_intent", "save"),
-                                               ("1_answer_${user}-q2", "Autosaved ${__time(,)}"), ("0", '["$K1"]')],
+    + sampler("save: autosave", EXAM, "POST", [("_1_courseId", COURSE), ("_1_mockExamId", "${user}-mock"), ("_1_intent", "save"),
+                                               ("_1_answer_${user}-q2", "Autosaved ${__time(,)}"), ("0", '["$K1"]')],
               children=headers([("Next-Action", "${__P(autosave,)}"), ("Accept", "text/x-component")], "Server action headers")
               + status("200") + contains("Saved", '"ok":true'))
     + '</hashTree>')

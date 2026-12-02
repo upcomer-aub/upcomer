@@ -68,7 +68,7 @@ async function main() {
   // reply's status, type and error code are printed: never an answer.
   const examPath = `/courses/${COURSE_ID}/mock-exams/${perfName(1)}-mock`;
   const form = new FormData();
-  for (const [name, value] of Object.entries({ courseId: COURSE_ID, mockExamId: `${perfName(1)}-mock`, intent: "save", [`answer_${perfName(1)}-q2`]: "Preflight" })) form.append(`1_${name}`, value);
+  for (const [name, value] of Object.entries({ courseId: COURSE_ID, mockExamId: `${perfName(1)}-mock`, intent: "save", [`answer_${perfName(1)}-q2`]: "Preflight" })) form.append(`_1_${name}`, value);
   form.append("0", '["$K1"]');
   const probe = await client.request(examPath, { method: "POST", body: form, headers: { "Next-Action": autosave, Accept: "text/x-component" } });
   const verdict = probe.body.includes('"ok":true') ? "ok" : probe.body.match(/"error":"(\w+)"/)?.[1] ?? (probe.contentType.includes("html") ? "an HTML page" : "unrecognised reply");

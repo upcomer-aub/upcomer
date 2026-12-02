@@ -5,7 +5,9 @@
 //   --env-file <path>     take DATABASE_URL from this file only (.env is then not read), e.g. --env-file .env.railway
 //   --wipe-keep-admins    delete every row of every app table and every non-admin user; ADMIN users, their password
 //                         hashes and sessions stay. One transaction. Stored PDFs and _prisma_migrations are untouched.
-//   --catalog-only        create only the demo faculties, terms, courses, and professors (no files, PDFs or students)
+//   --catalog-only        add only the demo faculties, terms, courses, professors, and their links (no files, PDFs or
+//                         students). Works on a database that already has data: a faculty or course code, a term,
+//                         or a professor name (case ignored) that exists is reused; nothing existing is updated or deleted.
 //   --yes                 apply. With both modes the wipe runs first, then the catalog:
 //   npm run db:seed-demo -- --env-file .env.railway --wipe-keep-admins --catalog-only --yes
 //
@@ -18,6 +20,7 @@ import bcrypt from "bcryptjs";
 import type { ExamType, FileCategory } from "@prisma/client";
 import { createRng } from "../tests/reliability/rng";
 import { DEMO_COURSES, DEMO_FACULTIES, FIRST_NAMES, LAST_NAMES, type DemoCourse, type FacultyCode } from "./demo/catalog";
+import { planCatalog, type CatalogPlan, type DesiredCatalog, type ExistingCatalog } from "./demo/catalog-plan";
 import { dbHost, loadTargetEnv, parseArgs, uncoveredModels, WIPE_ORDER, type SeedDemoArgs, type WipeModel } from "./demo/reset-tools";
 
 // The target database is settled here, before the app's db module is loaded below.
@@ -229,37 +232,64 @@ async function seedCatalog(a: App) {
   return { termIds, courses, links };
 }
 
-// What seedCatalog would write, without writing. afterWipe: counted against the empty database the wipe leaves.
-async function planCatalog(a: App, afterWipe: boolean) {
+// ---------- Catalog only ----------
+
+// The demo catalog in its own IDs. The links are generated for every catalog course, whatever the database holds.
+function desiredCatalog(): DesiredCatalog {
+  const courses = DEMO_COURSES.map(course => ({ ...course, id: courseId(course) }));
+  return {
+    faculties: DEMO_FACULTIES.map(({ id, code, name }) => ({ id, code, name })),
+    terms: TERM_NAMES.map(name => ({ id: `${DEMO}term-${name.toLowerCase()}`, name })),
+    courses: courses.map(course => ({ id: course.id, code: course.code, name: course.name, facultyCode: course.faculty })),
+    professors: allProfessors,
+    links: catalogLinks(courses),
+  };
+}
+
+const emptyCatalog: ExistingCatalog = { faculties: [], terms: [], courses: [], professors: [], links: [] };
+async function existingCatalog(a: App): Promise<ExistingCatalog> {
   const { db } = a;
-  const faculties = afterWipe ? 0 : await db.faculty.count({ where: { code: { in: DEMO_FACULTIES.map(faculty => faculty.code) } } });
-  const terms = afterWipe ? 0 : await db.term.count({ where: { name: { in: [...TERM_NAMES] } } });
-  const courses: CatalogCourse[] = [];
-  let existingCourses = 0;
-  let skipped = 0;
-  for (const course of DEMO_COURSES) {
-    const id = courseId(course);
-    const taken = afterWipe ? null : await db.course.findUnique({ where: { code: course.code }, select: { id: true } });
-    if (taken && taken.id !== id) {
-      skipped++;
-      continue;
-    }
-    if (taken) existingCourses++;
-    courses.push({ ...course, id });
+  return {
+    faculties: await db.faculty.findMany({ select: { id: true, code: true } }),
+    terms: await db.term.findMany({ select: { id: true, name: true } }),
+    courses: await db.course.findMany({ select: { id: true, code: true } }),
+    professors: await db.professor.findMany({ select: { id: true, name: true } }),
+    links: await db.courseProfessor.findMany({ select: { courseId: true, professorId: true } }),
+  };
+}
+
+function printCatalogPlan(plan: CatalogPlan, applied: boolean) {
+  const [add, skip] = applied ? ["Added", "Skipped"] : ["Will ADD", "Will SKIP"];
+  const list = (items: string[]) => (items.length ? `: ${items.join(", ")}` : "");
+  console.log("\nCatalog (no files, PDFs, students, or questions; existing records are reused and never changed):");
+  console.log(`${add}:`);
+  console.log(`  faculties               ${plan.faculties.add.length}${list(plan.faculties.add.map(faculty => faculty.code))}`);
+  console.log(`  terms                   ${plan.terms.add.length}${list(plan.terms.add.map(term => term.name))}`);
+  console.log(`  courses                 ${plan.courses.add.length}${list(plan.courses.add.map(course => course.code))}`);
+  console.log(`  professors              ${plan.professors.add.length}${list(plan.professors.add.map(professor => professor.name))}`);
+  console.log(`  course-professor links  ${plan.links.add.length}`);
+  console.log(`${skip} (already exist):`);
+  console.log(`  faculties               ${plan.faculties.skip.length}${list(plan.faculties.skip.map(item => item.key))}`);
+  console.log(`  terms                   ${plan.terms.skip.length}${list(plan.terms.skip.map(item => item.key))}`);
+  console.log(`  courses                 ${plan.courses.skip.length}${list(plan.courses.skip.map(item => item.key))}`);
+  console.log(`  professors              ${plan.professors.skip.length}${list(plan.professors.skip.map(item => item.key))}`);
+  console.log(`  course-professor links  ${plan.links.skip.length}`);
+  if (plan.blocked.length) console.warn(`Not added (their demo ID belongs to a professor with another name; their courses get no link from them): ${plan.blocked.map(professor => professor.name).join(", ")}`);
+}
+
+// Adds only what is missing; createMany never updates, and skipDuplicates covers rows added meanwhile.
+async function catalogOnly(a: App, { apply, afterWipe }: { apply: boolean; afterWipe: boolean }) {
+  const plan = planCatalog(afterWipe ? emptyCatalog : await existingCatalog(a), desiredCatalog());
+  if (apply) {
+    await a.db.$transaction([
+      a.db.faculty.createMany({ data: plan.faculties.add, skipDuplicates: true }),
+      a.db.term.createMany({ data: plan.terms.add, skipDuplicates: true }),
+      a.db.course.createMany({ data: plan.courses.add, skipDuplicates: true }),
+      a.db.professor.createMany({ data: plan.professors.add, skipDuplicates: true }),
+      a.db.courseProfessor.createMany({ data: plan.links.add, skipDuplicates: true }),
+    ]);
   }
-  const professors = afterWipe ? 0 : await db.professor.count({ where: { id: { in: allProfessors.map(professor => professor.id) } } });
-  const links = catalogLinks(courses);
-  const existingLinks = afterWipe ? 0 : await db.courseProfessor.count({ where: { OR: links.map(link => ({ courseId: link.courseId, professorId: link.professorId })) } });
-  const line = (name: string, total: number, existing: number, extra = "") => console.log(`  ${name.padEnd(24)} ${String(total - existing).padStart(4)} to create, ${existing} already there${extra}`);
-  console.log(`\nCatalog${afterWipe ? " (after the wipe)" : ""}: no files, PDFs, students, or questions.`);
-  line("faculties", DEMO_FACULTIES.length, faculties);
-  line("terms", TERM_NAMES.length, terms);
-  line("courses", courses.length, existingCourses, skipped ? `, ${skipped} skipped (code used by a non-demo course)` : "");
-  line("professors", allProfessors.length, professors);
-  line("course-professor links", links.length, existingLinks);
-  for (const course of DEMO_COURSES.filter(item => item.fixedProfessors?.length)) {
-    console.log(`  ${course.code} ${course.name}: taught only by ${course.fixedProfessors!.map(professor => professor.name).join(", ")}`);
-  }
+  printCatalogPlan(plan, apply);
 }
 
 async function seed(a: App) {
@@ -461,11 +491,8 @@ async function main() {
       console.log(`Database: ${dbHost(process.env.DATABASE_URL)}`);
       console.log(args.yes ? "Applying (--yes)." : "DRY RUN: nothing will be changed. Add --yes to apply.");
       if (args.wipeKeepAdmins) await wipeKeepAdmins(a, args.yes);
-      if (args.catalogOnly && !args.yes) await planCatalog(a, args.wipeKeepAdmins);
-      if (args.catalogOnly && args.yes) {
-        const { courses, links } = await seedCatalog(a);
-        console.log(`\nCatalog done: ${courses.length} courses, ${allProfessors.length} professors, ${links.length} course-professor links.`);
-      }
+      // A dry run of both counts the catalog against the empty database the wipe would leave.
+      if (args.catalogOnly) await catalogOnly(a, { apply: args.yes, afterWipe: args.wipeKeepAdmins && !args.yes });
       if (!args.yes) console.log("\nDRY RUN: nothing changed.");
     } else if (args.reset) {
       await reset(a);

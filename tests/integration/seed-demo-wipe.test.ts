@@ -116,7 +116,8 @@ describe.skipIf(!testUrl)("seed-demo wipe and catalog on the test database", () 
     const before = await catalogState();
     const dry = seedDemo("--catalog-only");
     expect(dry.status, dry.output).toBe(0);
-    expect(dry.output).toMatch(/courses\s+0 to create, 64 already there/);
+    expect(dry.output).toMatch(/Will ADD:\s+faculties\s+0\s+terms\s+0\s+courses\s+0\s+professors\s+0\s+course-professor links\s+0\s/);
+    expect(dry.output).toMatch(/Will SKIP \(already exist\):\s+faculties\s+6: [^\n]+\s+terms\s+3: [^\n]+\s+courses\s+64: [^\n]+\s+professors\s+41: /);
     const { status, output } = seedDemo("--catalog-only", "--yes");
     expect(status, output).toBe(0);
     expect(await catalogState()).toEqual(before);

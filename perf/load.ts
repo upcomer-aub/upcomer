@@ -64,6 +64,16 @@ async function main() {
   // Without it the step would leave out the request students make most while sitting an exam, so the run stops here.
   if (!autosave) throw new Error("The autosave action was not found in the exam page's JavaScript.");
   console.log("Autosave action found.");
+  // One autosave as the browser sends it, before any load, so a refusal is explained here rather than only counted. Only the
+  // reply's status, type and error code are printed: never an answer.
+  const examPath = `/courses/${COURSE_ID}/mock-exams/${perfName(1)}-mock`;
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ courseId: COURSE_ID, mockExamId: `${perfName(1)}-mock`, intent: "save", [`answer_${perfName(1)}-q2`]: "Preflight" })) form.append(`1_${name}`, value);
+  form.append("0", '["$K1"]');
+  const probe = await client.request(examPath, { method: "POST", body: form, headers: { "Next-Action": autosave, Accept: "text/x-component" } });
+  const verdict = probe.body.includes('"ok":true') ? "ok" : probe.body.match(/"error":"(\w+)"/)?.[1] ?? (probe.contentType.includes("html") ? "an HTML page" : "unrecognised reply");
+  console.log(`Autosave check: ${probe.status} ${probe.contentType.split(";")[0]}, ${verdict}.`);
+  if (verdict !== "ok") throw new Error(`The autosave was refused (${verdict}); the load test would count every one as an error.`);
 
   await mkdir("perf-output", { recursive: true });
   const results: StepSummary[] = [];

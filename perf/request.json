@@ -1,1 +1,1 @@
-{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "search-550", "steps": [550], "note": "Narrowing N between 500 (met) and 600 (missed): 550 students." }
+{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "soak", "steps": [275], "seconds": 1800, "note": "Soak: 275 students (half of N = 550) for 30 minutes after the ramp." }

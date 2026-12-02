@@ -67,16 +67,21 @@ export function correctOptionOf(keyPoints?: string[]) {
   return keyPoints?.length === 1 ? /^Correct option: ([A-Z])$/i.exec(keyPoints[0])?.[1].toUpperCase() ?? null : null;
 }
 
-// Marks one answer. answer null or blank = not answered. key null = no key (never guessed).
+// Marks one answer. answer null or blank = not answered, with or without a key (fix list M4). key null = no key (never
+// guessed). A blank answer to a question with no key lists no key points, so, like NO_KEY, it counts neither towards the
+// score nor as a learning event (see `keyless`).
 export function markAnswer(answer: string | null, key: AnswerKeyInput): Marking {
-  if (!key || !key.keyPoints.length) {
+  const given = new Set(stems(answer ?? ""));
+  const hasKey = Boolean(key && key.keyPoints.length);
+  if (!given.size) {
+    return hasKey
+      ? { outcome: "UNANSWERED", matchedPoints: [], missedPoints: [...key!.keyPoints], feedback: explain([...key!.keyPoints], key!.explanation, true) }
+      : { outcome: "UNANSWERED", matchedPoints: [], missedPoints: [], feedback: "You did not answer this question. It has no answer key yet." };
+  }
+  if (!key || !hasKey) {
     return { outcome: "NO_KEY", matchedPoints: [], missedPoints: [], feedback: "This question has no answer key yet, so your answer was not marked." };
   }
   const option = correctOptionOf(key.keyPoints);
-  const given = new Set(stems(answer ?? ""));
-  if (!given.size) {
-    return { outcome: "UNANSWERED", matchedPoints: [], missedPoints: [...key.keyPoints], feedback: explain([...key.keyPoints], key.explanation, true) };
-  }
   if (option) return markRubricPoints(key, [/^(?:option\s+)?([a-z])[.)]?$/i.exec((answer ?? "").trim())?.[1].toUpperCase() === option]);
   return markRubricPoints(key, key.keyPoints.map(point => importantStems(point).every(word => given.has(word))));
 }
@@ -104,8 +109,12 @@ export function historicalMarkingRubric(item: { matchedPoints: string[]; missedP
 }
 
 // Credit for one question: the share of key points covered (null when it is not marked).
+// Marked without a key: NO_KEY, or a blank answer to a question that has no key (it lists no key points).
+export const keyless = (marking: { outcome: MarkOutcomeName; matchedPoints: string[]; missedPoints: string[] }) =>
+  marking.outcome === "NO_KEY" || (marking.outcome === "UNANSWERED" && !marking.matchedPoints.length && !marking.missedPoints.length);
+
 export const creditOf = (marking: { outcome: MarkOutcomeName; matchedPoints: string[]; missedPoints: string[] }) =>
-  marking.outcome === "NO_KEY" ? null : marking.matchedPoints.length / Math.max(1, marking.matchedPoints.length + marking.missedPoints.length);
+  keyless(marking) ? null : marking.matchedPoints.length / Math.max(1, marking.matchedPoints.length + marking.missedPoints.length);
 
 // What a submitted exam says about its marking (fix list M3): chosen from the outcomes, so it never claims answers were
 // marked against keys that do not exist.

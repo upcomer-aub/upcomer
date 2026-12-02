@@ -105,7 +105,8 @@ describe("US-49: marking against answer keys", () => {
     await saveMockExam(ids.student, exam.id, answer(exam, {}), true);
     const results = await Promise.all([markMockExam(ids.student, exam.id), markMockExam(ids.student, exam.id), markMockExam(ids.student, exam.id)]);
     expect(results.filter(result => result.ok && result.marked)).toHaveLength(1);
-    expect((await stored(exam.id)).map(row => row.outcome).sort()).toEqual(["NO_KEY", "UNANSWERED", "UNANSWERED"]);
+    // Every answer is blank, so every question is not answered, the unkeyed one too (fix list M4).
+    expect((await stored(exam.id)).map(row => row.outcome).sort()).toEqual(["UNANSWERED", "UNANSWERED", "UNANSWERED"]);
   });
 
   it("refuses an exam that is not submitted, and another student's exam, marking nothing", async () => {

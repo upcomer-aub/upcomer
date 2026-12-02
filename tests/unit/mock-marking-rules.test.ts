@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWER_KEY_MAX_POINTS, answerKeyMessage, creditOf, eventCorrect, importantStems, markAnswer, markingSummary, normalizeText, parseAnswerKey, stem,
+  ANSWER_KEY_MAX_POINTS, answerKeyMessage, creditOf, eventCorrect, importantStems, keyless, markAnswer, markingSummary, normalizeText, parseAnswerKey, stem,
 } from "@/lib/mock-marking-rules";
 
 // US-49 marking rules: an answer is marked only against an admin's answer key, by the key points it covers. No key means
@@ -73,6 +73,22 @@ describe("markAnswer", () => {
       expect(marking.feedback).toContain("You did not answer.");
       expect(eventCorrect(marking.outcome)).toBe(false);
     }
+  });
+
+  it("is UNANSWERED for a blank answer even without a key, and then counts neither as a mark nor as evidence (fix list M4)", () => {
+    for (const noKey of [null, { keyPoints: [], explanation: "x" }]) {
+      for (const answer of [null, "", "  ?! "]) {
+        const marking = markAnswer(answer, noKey);
+        expect(marking).toMatchObject({ outcome: "UNANSWERED", matchedPoints: [], missedPoints: [] });
+        expect(marking.feedback).toBe("You did not answer this question. It has no answer key yet.");
+        expect(keyless(marking)).toBe(true);
+        expect(creditOf(marking)).toBeNull();
+      }
+    }
+    // A blank answer to a keyed question still counts, as before: zero credit.
+    const keyed = markAnswer("", key);
+    expect(keyless(keyed)).toBe(false);
+    expect(creditOf(keyed)).toBe(0);
   });
 
   it("needs every important word of a point, not just one", () => {

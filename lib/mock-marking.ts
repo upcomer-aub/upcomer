@@ -5,7 +5,7 @@ import { readGeneratedRubric } from "@/lib/generated-rubric-rules";
 import type { LearningEventInput } from "@/lib/learning-evidence-rules";
 import { errorCode, logError } from "@/lib/logger";
 import { gradeWrittenAnswers, mockGradingMode } from "@/lib/mock-ai-grading";
-import { correctOptionOf, eventCorrect, markAnswer, parseAnswerKey, type AnswerKeyError, type Marking, type MarkOutcomeName } from "@/lib/mock-marking-rules";
+import { correctOptionOf, eventCorrect, keyless, markAnswer, parseAnswerKey, type AnswerKeyError, type Marking, type MarkOutcomeName } from "@/lib/mock-marking-rules";
 import { checkRateLimit, limitFromEnv } from "@/lib/rate-limit";
 import { timed } from "@/lib/timing";
 
@@ -159,7 +159,7 @@ async function markSubmittedExam(userId: string, mockExamId: string): Promise<Ma
       const counts = emptyCounts();
       for (const { marking } of marks) counts[marking.outcome]++;
       const events: LearningEventInput[] = marks.flatMap(({ question, marking }) => {
-        const correct = eventCorrect(marking.outcome);
+        const correct = keyless(marking) ? null : eventCorrect(marking.outcome);
         return correct === null || !question.questionId ? [] : [{ source: "MOCK_EXAM" as const, eventId: mockEventId(exam.id, question.position), questionId: question.questionId, correct }];
       });
       const generatedMarks = marks.map(({ question, marking }) => ({ ...question, outcome: marking.outcome }));

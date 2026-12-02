@@ -23,3 +23,12 @@ export function perfUrl(raw: string | undefined) {
 export function seedAllowed(env: Record<string, string | undefined>) {
   return env.PERF_SEED_ALLOW === "perf" && env.RAILWAY_ENVIRONMENT_NAME === "perf";
 }
+
+// How many students perf:seed makes: PERF_SEED_USERS, default 200, at most MAX_SEED_USERS.
+export const MAX_SEED_USERS = 5000;
+export function seedUsers(raw: string | undefined) {
+  if (raw === undefined || raw === "") return 200;
+  const count = Number(raw);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SEED_USERS) throw new Error(`PERF_SEED_USERS must be a whole number from 1 to ${MAX_SEED_USERS}.`);
+  return count;
+}

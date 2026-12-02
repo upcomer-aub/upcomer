@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { perfUrl, seedAllowed } from "../../perf/guard";
+import { perfName, perfUrl, seedAllowed, seedUsers } from "../../perf/guard";
 import { csvFields, parseJtl, summarizeStep } from "../../perf/jtl";
 import { dataSafety, recovery, type Tick } from "../../perf/recovery";
 
@@ -18,6 +18,13 @@ describe("what the perf tools may touch", () => {
     expect(seedAllowed({ PERF_SEED_ALLOW: "perf", RAILWAY_ENVIRONMENT_NAME: "production" })).toBe(false);
     expect(seedAllowed({ PERF_SEED_ALLOW: "perf" })).toBe(false);
     expect(seedAllowed({ RAILWAY_ENVIRONMENT_NAME: "perf" })).toBe(false);
+  });
+  it("seeds 200 students unless PERF_SEED_USERS says otherwise, within limits", () => {
+    expect(seedUsers(undefined)).toBe(200);
+    expect(seedUsers("")).toBe(200);
+    expect(seedUsers("3000")).toBe(3000);
+    for (const bad of ["0", "-5", "2.5", "many", "5001"]) expect(() => seedUsers(bad)).toThrow("PERF_SEED_USERS");
+    expect(perfName(3000)).toBe("perf-3000");
   });
 });
 

@@ -13,8 +13,10 @@ test("the public endpoints say only what they should", async ({ request }) => {
   expect(await health.json()).toEqual({ status: "ok" });
   const version = await request.get("/api/version");
   expect(Object.keys(await version.json())).toEqual(["commit"]);
-  expect((await request.post("/api/vitals", { data: { metric: "LCP", value: 900, path: "/login" } })).status()).toBe(204);
-  expect((await request.post("/api/vitals", { data: { metric: "LCP", value: 900, path: `/${"x".repeat(900)}` } })).status()).toBe(413);
+  // Its own address for the rate limit: every browser of this run calls from 127.0.0.1. Without a proxy the header is trusted as sent.
+  const headers = { "x-real-ip": `e2e-${Date.now()}` };
+  expect((await request.post("/api/vitals", { headers, data: { metric: "LCP", value: 900, path: "/login" } })).status()).toBe(204);
+  expect((await request.post("/api/vitals", { headers, data: { metric: "LCP", value: 900, path: `/${"x".repeat(900)}` } })).status()).toBe(413);
 });
 
 // Proves the timing under `next start`: a real request must reach the table, by template and without its query.

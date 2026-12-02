@@ -46,6 +46,15 @@ def extract(name, pattern):
             f'{sp("RegexExtractor.default", "NOT_FOUND")}{sp("RegexExtractor.match_number", "1")}</RegexExtractor><hashTree/>')
 
 
+# An HTML selector rather than a regex: Java's regex recurses once per character of a repeated group and overflowed on the
+# exam page, which silently ended the thread.
+def select(name, css, attribute):
+    return (f'<HtmlExtractor guiclass="HtmlExtractorGui" testclass="HtmlExtractor" testname="Find {name}">{sp("HtmlExtractor.refname", name)}'
+            f'{sp("HtmlExtractor.expr", css)}{sp("HtmlExtractor.attribute", attribute)}{sp("HtmlExtractor.default", "NOT_FOUND")}'
+            f'{bp("HtmlExtractor.default_empty_value", False)}{sp("HtmlExtractor.match_number", "1")}{sp("HtmlExtractor.extractor_impl", "JSOUP")}'
+            '</HtmlExtractor><hashTree/>')
+
+
 def headers(pairs, label):
     items = "".join(f'<elementProp name="" elementType="Header">{sp("Header.name", k)}{sp("Header.value", v)}</elementProp>' for k, v in pairs)
     return f'<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="{label}"><collectionProp name="HeaderManager.headers">{items}</collectionProp></HeaderManager><hashTree/>'
@@ -76,7 +85,7 @@ VISIT = (
     + page("advice", f"/courses/{COURSE}/advice", "${code}")
     + page("my courses", "/my-courses", "${code}")
     + sampler("page: mock exam", EXAM, children=status("200") + contains("Shows the exam", "Save progress")
-              + extract("saveAction", ACTION + r'(?:(?!</form>)[\s\S])*Save progress'))
+              + select("saveAction", "form:has(button[value=save]) input[name^=$ACTION_ID_]", "name"))
     # A plain form post, as without JavaScript.
     + sampler("save: mock exam form", EXAM, "POST", [("${saveAction}", ""), ("courseId", COURSE), ("mockExamId", "${user}-mock"),
                                                      ("intent", "save"), ("answer_${user}-q1", "Load test answer ${__time(,)}")],

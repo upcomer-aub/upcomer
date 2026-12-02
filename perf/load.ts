@@ -27,7 +27,7 @@ const run = (command: string, args: string[]) => new Promise<void>((resolve, rej
 // The autosave's action ID is in the page's JavaScript, not in a form; without it the plan skips that request.
 async function autosaveAction(base: string, client: Client) {
   const html = (await client.get(`/courses/${COURSE_ID}/mock-exams/${perfName(1)}-mock`)).body;
-  for (const src of new Set(html.match(/\/_next\/static\/chunks\/[\w/.-]+\.js/g) ?? [])) {
+  for (const src of new Set(html.match(/\/_next\/static\/chunks\/[\w/.%-]+\.js/g) ?? [])) {
     const code = await (await fetch(new URL(src, base))).text();
     const id = code.match(/createServerReference\)\("([0-9a-f]{40,})",[^"]*"autosaveMockExamAction"\)/)?.[1];
     if (id) return id;
@@ -56,16 +56,21 @@ async function main() {
   const reply = await client.postAction("/login", actionIdFor(login.body, "Log in"), { email: perfEmail(1), password });
   if (reply.status !== 303) throw new Error("Logging in failed: was perf:seed run with the same password?");
   const autosave = await autosaveAction(base, client);
-  console.log(autosave ? "Autosave action found." : "Autosave action not found: the plan measures the Save progress form only.");
+  // Without it the step would leave out the request students make most while sitting an exam, so the run stops here.
+  if (!autosave) throw new Error("The autosave action was not found in the exam page's JavaScript.");
+  console.log("Autosave action found.");
 
   await mkdir("perf-output", { recursive: true });
   const results: StepSummary[] = [];
   for (const [index, users] of steps.entries()) {
     if (index > 0) await new Promise(resolve => setTimeout(resolve, REST_MS));
     const jtl = path.join("perf-output", `${request.kind}-${users}.jtl`);
-    await run("jmeter", ["-n", "-t", "perf/jmeter/upcomer.jmx", "-l", jtl, `-Jhost=${new URL(base).hostname}`, `-Jusers=${users}`,
+    const log = path.join("perf-output", `${request.kind}-${users}.log`);
+    await run("jmeter", ["-n", "-t", "perf/jmeter/upcomer.jmx", "-l", jtl, "-j", log, `-Jhost=${new URL(base).hostname}`, `-Jusers=${users}`,
       `-Jrampup=${Math.min(plan.rampup, users)}`, `-Jduration=${plan.seconds + Math.min(plan.rampup, users)}`, `-Jautosave=${autosave}`,
       "-Jjmeter.save.saveservice.output_format=csv", "-Jjmeter.save.saveservice.url=false", "-Jjmeter.save.saveservice.samplerData=false"]);
+    // A thread that crashes records nothing more, so its step would look faster and error-free. Such a step is not reported.
+    if ((await readFile(log, "utf8")).includes("Uncaught Exception")) throw new Error(`A JMeter thread crashed at ${users} students; see ${log}.`);
     const step = summarizeStep(users, parseJtl(await readFile(jtl, "utf8")));
     results.push(step);
     console.log(`${users} students: ${step.perSecond.toFixed(1)} req/s, page p95 ${step.p95} ms, errors ${(step.errorRate * 100).toFixed(2)}%`);

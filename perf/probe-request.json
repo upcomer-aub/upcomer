@@ -1,0 +1,6 @@
+{
+  "name": "experiment-1-restart",
+  "url": "https://upcomer-perf-perf.up.railway.app",
+  "seconds": 240,
+  "intervalSeconds": 5
+}

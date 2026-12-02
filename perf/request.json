@@ -1,1 +1,1 @@
-{ "kind": "overhead", "note": "Cost of collecting the measurements, on a GitHub runner with its own database.", "attempt": 2 }
+{ "kind": "smoke", "url": "https://upcomer-perf-perf.up.railway.app", "note": "Smoke test: 1 then 5 students, 30 s each, on commit 6dcc6af." }

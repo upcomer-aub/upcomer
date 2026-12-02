@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import bcrypt from "bcryptjs";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -108,6 +109,8 @@ export async function getCurrentUser(): Promise<User | null> {
       await db.session.deleteMany({ where: { id: session.id } });
       return null;
     }
+    // Sentry events of this request carry the user's id only, never the email or name (a no-op without Sentry).
+    Sentry.setUser({ id: session.user.id });
     return session.user;
   } catch (error) {
     logError("session_validation_failed", { reason: "db_error", errorType: errorType(error) });

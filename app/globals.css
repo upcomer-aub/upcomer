@@ -372,3 +372,7 @@ fieldset.checkbox-list > label { border: 2px solid var(--border); border-radius:
 fieldset.checkbox-list > label:hover { border-color: var(--primary); transform: translateY(-1px); }
 fieldset.checkbox-list > label:has(input:checked) { border-color: var(--primary); background: var(--tint); color: var(--brand); }
 fieldset.checkbox-list > label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Actions on the error page. */
+.status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1.25rem; }
+.status-actions .button { margin: 0; }

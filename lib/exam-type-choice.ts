@@ -25,7 +25,7 @@ export async function getExamTypeChoices(courseId: string): Promise<ExamChoice[]
     const counts = new Map(rows.map(row => [row.examType, row._count._all]));
     return EXAM_TYPES.filter(type => counts.get(type.value)).map(type => ({ type: type.value, slug: type.slug, label: type.label, papers: counts.get(type.value)! }));
   } catch (error) {
-    logError("question_bank_retrieval_failed", { courseId, source: "exam_type_choices", errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("question_bank_retrieval_failed", { courseId, source: "exam_type_choices", errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw error;
   }
 }

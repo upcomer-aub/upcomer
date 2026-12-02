@@ -14,7 +14,7 @@ async function read<T>(context: Record<string, string | undefined>, query: () =>
   try {
     return await query();
   } catch (error) {
-    logError("profile_retrieval_failed", { ...context, errorType: errorType(error) });
+    logError("profile_retrieval_failed", { ...context, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -45,7 +45,7 @@ export async function saveProfile(userId: string, input: ProfileValues): Promise
   } catch (error) {
     // P2003: the faculty was deleted between the check and the save. P2025: the account no longer exists.
     if (errorCode(error) === "P2003") return reject(userId, "faculty_not_found");
-    logError("profile_save_failed", { userId, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("profile_save_failed", { userId, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

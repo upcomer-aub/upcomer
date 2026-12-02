@@ -70,7 +70,7 @@ export const getAdviceReportQueue = (requestedPage: unknown = 1) => timed("advic
     });
     return { items, total: order.length, reportCount: rows.length, page, totalPages };
   } catch (error) {
-    logError("advice_report_queue_failed", { errorType: errorType(error) });
+    logError("advice_report_queue_failed", { errorType: errorType(error) }, error);
     throw error;
   }
 });
@@ -126,7 +126,7 @@ export async function moderateAdvice(adminId: string, input: { adviceId: string;
     });
     return { ok: true, decision, closedReports: outcome.closedReports };
   } catch (error) {
-    logError("advice_moderation_failed", { adviceId, adminId, errorType: errorType(error) });
+    logError("advice_moderation_failed", { adviceId, adminId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

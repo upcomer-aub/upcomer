@@ -56,7 +56,7 @@ describe("correctQuestion", () => {
     transaction.mockRejectedValue(Object.assign(new Error("down"), { name: "PrismaClientInitializationError" }));
     expect(await correctQuestion("admin-1", "course-a", { kind: "split", questionId: "q-1" })).toEqual({ ok: false, error: "unexpected" });
     expect(rebuild).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith("question_correction_failed", expect.objectContaining({ errorType: "PrismaClientInitializationError" }));
+    expect(log).toHaveBeenCalledWith("question_correction_failed", expect.objectContaining({ errorType: "PrismaClientInitializationError" }), expect.any(Error));
   });
 
   it("limits each admin separately", async () => {

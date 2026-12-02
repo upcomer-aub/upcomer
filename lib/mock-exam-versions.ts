@@ -67,7 +67,7 @@ export async function createAlternativeMockExam(userId: string, mockExamId: stri
       return { ok: true, id: result.id, courseId: exam.courseId, difficultyApplied: result.difficultyApplied, version };
     });
   } catch (error) {
-    logError("mock_exam_version_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -94,7 +94,7 @@ export async function checkAlternativeVersion(userId: string, mockExamId: string
     if (!fit) return null;
     return fit.ok ? { ok: true } : { ok: false, error: fit.error, available: fit.available, length: exam.length };
   } catch (error) {
-    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "check", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "check", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return null;
   }
 }
@@ -110,7 +110,7 @@ export async function getMockExamVersions(userId: string, mockExamId: string): P
     const family = numberVersions(await db.mockExam.findMany({ where: familyWhere(userId, exam.originalId ?? exam.id), select: { id: true, createdAt: true, status: true } }));
     return { current: family.find(item => item.id === exam.id)?.version ?? 1, versions: family };
   } catch (error) {
-    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "list", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "list", errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }

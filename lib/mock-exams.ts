@@ -117,7 +117,7 @@ export async function getMockExamOptions(courseId: string, userId?: string, exam
     }
     return { total: pool.length, topics: [...topics.values()].sort((a, b) => a.label.localeCompare(b.label)), generated: generated.length };
   } catch (error) {
-    logError("mock_exam_retrieval_failed", { courseId, entity: "options", errorType: errorType(error) });
+    logError("mock_exam_retrieval_failed", { courseId, entity: "options", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -178,7 +178,7 @@ export async function createMockExam(userId: string, input: CreateMockExamInput,
     if (!scope.ok) return refuse("exam_type_invalid");
     const pool = await buildPool(course.id, scope.type);
     if (!pool.length) return refuse("no_questions");
-    const weighting = (step: string, error: unknown) => logError("mock_exam_weighting_failed", { ...context, step, errorType: errorType(error) });
+    const weighting = (step: string, error: unknown) => logError("mock_exam_weighting_failed", { ...context, step, errorType: errorType(error) }, error);
     let generated: GeneratedCandidate[] = [];
     if (config.includeGenerated) {
       const items = await generatedCandidates(userId, course.id);
@@ -245,7 +245,7 @@ export async function createMockExam(userId: string, input: CreateMockExamInput,
     });
     return { ok: true, id: created.id, difficultyApplied: selected.narrowed || config.difficulty === "MIXED", length: selected.length };
   } catch (error) {
-    logError("mock_exam_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -311,7 +311,7 @@ export async function getMockExam(userId: string, mockExamId: string, includeAiE
     });
     return { ...exam, questions, locked, remainingMs };
   } catch (error) {
-    logError("mock_exam_retrieval_failed", { userId, mockExamId: mockExamId.slice(0, 100), errorType: errorType(error) });
+    logError("mock_exam_retrieval_failed", { userId, mockExamId: mockExamId.slice(0, 100), errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -329,7 +329,7 @@ export async function listMyMockExams(userId: string, courseId: string) {
       },
     });
   } catch (error) {
-    logError("mock_exam_retrieval_failed", { userId, courseId, entity: "list", errorType: errorType(error) });
+    logError("mock_exam_retrieval_failed", { userId, courseId, entity: "list", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -356,7 +356,7 @@ export async function startMockExam(userId: string, mockExamId: string): Promise
     const exists = await db.mockExam.findFirst({ where: { id: mockExamId, userId }, select: { id: true } });
     return exists ? { ok: true, started: false } : { ok: false, error: "not_found" };
   } catch (error) {
-    logError("mock_exam_save_failed", { ...context, submit: "false", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_save_failed", { ...context, submit: "false", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -456,7 +456,7 @@ export async function saveMockExam(userId: string, mockExamId: string, answers: 
       logError("mock_exam_save_refused", { ...context, reason: error.reason });
       return { ok: false, error: error.reason };
     }
-    logError("mock_exam_save_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_save_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

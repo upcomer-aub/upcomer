@@ -56,7 +56,7 @@ describe("removeCourseFromMyCourses", () => {
   it("logs a failure with IDs and the error type only, and lets it through", async () => {
     mocks.deleteMany.mockRejectedValue(new TypeError("database down"));
     await expect(removeCourseFromMyCourses("student-1", eece.id)).rejects.toThrow("database down");
-    expect(mocks.logError).toHaveBeenCalledWith("my_courses_remove_failed", { userId: "student-1", courseId: eece.id, errorType: "TypeError" });
+    expect(mocks.logError).toHaveBeenCalledWith("my_courses_remove_failed", { userId: "student-1", courseId: eece.id, errorType: "TypeError" }, expect.any(Error));
   });
 });
 

@@ -51,7 +51,7 @@ export async function getLearningProfile(userId: string, courseId: string): Prom
     const rows = await db.learningTopic.findMany({ where: { userId, courseId }, select: { topicKey: true, topic: true, weakness: true, confidence: true, baselineWeakness: true, correctCount: true, incorrectCount: true } });
     return new Map(rows.map(row => [row.topicKey, row]));
   } catch (error) {
-    logError("learning_profile_retrieval_failed", { userId, courseId, errorType: errorType(error) });
+    logError("learning_profile_retrieval_failed", { userId, courseId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -79,7 +79,7 @@ export async function setTopicWeakness(
     });
     return { ok: true };
   } catch (error) {
-    logError("learning_profile_update_failed", { userId, courseId, errorType: errorType(error) });
+    logError("learning_profile_update_failed", { userId, courseId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

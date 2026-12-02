@@ -87,7 +87,7 @@ export async function saveUpload(input: UploadInput, submission?: UploadSubmissi
     await mkdir(path.dirname(filePath), { recursive: true });
     await writeFile(filePath, input.bytes, { flag: "wx" });
   } catch (error) {
-    logError("upload_storage_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown", errorCode: errorCode(error) });
+    logError("upload_storage_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown", errorCode: errorCode(error) }, error);
     throw new UploadError("storage_failed", "The file could not be stored. Please try again.");
   }
   try {
@@ -102,7 +102,7 @@ export async function saveUpload(input: UploadInput, submission?: UploadSubmissi
   } catch (error) {
     // Do not leave a stored file that no record points to.
     await unlink(filePath).catch(() => logError("upload_cleanup_failed", context));
-    logError("upload_record_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("upload_record_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw new UploadError("record_failed", "The file could not be saved. Please try again.");
   }
 }
@@ -119,7 +119,7 @@ export async function getUploadOptions() {
     });
     return courses.map(({ professors, ...course }) => ({ ...course, professors: professors.map(item => item.professor) }));
   } catch (error) {
-    logError("upload_options_retrieval_failed", { errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("upload_options_retrieval_failed", { errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw error;
   }
 }

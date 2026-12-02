@@ -44,6 +44,6 @@ describe("refreshQuestionScreenshotsAction", () => {
   it("logs a failure with IDs and the error type only, and says so", async () => {
     mocks.fill.mockRejectedValue(new TypeError("details that are never logged"));
     await expect(refreshQuestionScreenshotsAction(form("course-eece350"))).rejects.toThrow("NEXT_REDIRECT /admin/questions?error=screenshots_failed");
-    expect(mocks.logError).toHaveBeenCalledWith("question_previews_fill_failed", { courseId: "course-eece350", userId: "admin-1", errorType: "TypeError" });
+    expect(mocks.logError).toHaveBeenCalledWith("question_previews_fill_failed", { courseId: "course-eece350", userId: "admin-1", errorType: "TypeError" }, expect.any(Error));
   });
 });

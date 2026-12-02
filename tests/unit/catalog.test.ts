@@ -180,6 +180,6 @@ describe("catalog filter options", () => {
     failing.mockRejectedValue(error);
     working.mockResolvedValue([]);
     await expect(getCatalogFilterOptions()).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("catalog_filter_options_retrieval_failed", { errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("catalog_filter_options_retrieval_failed", { errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
 });

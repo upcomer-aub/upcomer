@@ -121,7 +121,7 @@ export async function editAdvice(userId: string, input: AdviceEditInput): Promis
     }
     return { ok: true, ...outcome };
   } catch (error) {
-    logError("advice_change_failed", { adviceId, operation: "edit", userId, errorType: errorType(error) });
+    logError("advice_change_failed", { adviceId, operation: "edit", userId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -146,7 +146,7 @@ export async function deleteAdvice(userId: string, adviceIdInput: string): Promi
     logError("advice_deleted", { adviceId, courseId, userId });
     return { ok: true, courseId, changed: true };
   } catch (error) {
-    logError("advice_change_failed", { adviceId, operation: "delete", userId, errorType: errorType(error) });
+    logError("advice_change_failed", { adviceId, operation: "delete", userId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

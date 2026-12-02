@@ -153,6 +153,6 @@ export async function fillCourseSourceRegions(courseId: string) {
   try {
     await fillMissingSourceRegions({ apply: true, courseId });
   } catch (error) {
-    logError("question_previews_fill_failed", { courseId, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("question_previews_fill_failed", { courseId, errorType: error instanceof Error ? error.name : "Unknown" }, error);
   }
 }

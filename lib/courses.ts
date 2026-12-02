@@ -10,7 +10,7 @@ export async function getCourseById(courseId: string) {
       include: { faculty: true, professors: { include: { professor: true } } },
     });
   } catch (error) {
-    logError("course_retrieval_failed", { courseId, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("course_retrieval_failed", { courseId, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw error;
   }
 }

@@ -47,7 +47,7 @@ describe("Add to My Courses on the course page", () => {
     mocks.getCurrentUser.mockResolvedValue(student);
     mocks.count.mockRejectedValue(new TypeError("database down"));
     expect(await render()).toContain("Add to My Courses");
-    expect(mocks.logError).toHaveBeenCalledWith("my_courses_retrieval_failed", { userId: "student-1", courseId: "course-a", errorType: "TypeError" });
+    expect(mocks.logError).toHaveBeenCalledWith("my_courses_retrieval_failed", { userId: "student-1", courseId: "course-a", errorType: "TypeError" }, expect.any(Error));
   });
 });
 

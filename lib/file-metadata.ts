@@ -58,7 +58,7 @@ async function read<T>(context: Record<string, string | undefined>, query: () =>
   try {
     return await query();
   } catch (error) {
-    logError("file_metadata_retrieval_failed", { ...context, errorType: errorType(error) });
+    logError("file_metadata_retrieval_failed", { ...context, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -96,7 +96,7 @@ export async function saveFileMetadata(fileId: string, form: Pick<FormData, "get
   } catch (error) {
     // P2025: the file was deleted between the check and the update.
     if (errorCode(error) === "P2025") return reject("not_found", fileId);
-    logError("file_metadata_save_failed", { fileId, errorType: errorType(error) });
+    logError("file_metadata_save_failed", { fileId, errorType: errorType(error) }, error);
     throw error;
   }
 }

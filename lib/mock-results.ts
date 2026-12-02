@@ -49,7 +49,7 @@ export async function getMockResults(userId: string, mockExamId: string): Promis
       return { ok: true, exam: { id: exam.id, courseId: exam.courseId, markedAt: exam.markedAt }, report: buildResultsReport(questions) };
     });
   } catch (error) {
-    logError("mock_results_retrieval_failed", { ...context, errorType: errorType(error) });
+    logError("mock_results_retrieval_failed", { ...context, errorType: errorType(error) }, error);
     throw error;
   }
 }

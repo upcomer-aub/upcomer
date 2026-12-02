@@ -159,7 +159,7 @@ describe("createMockExam weighting (US-47)", () => {
     expect(await createMockExam("user-1", input())).toMatchObject({ ok: true });
     expect(topicsOf()).toEqual(["databases", "databases", "networking basics"]);
     expect(db.mockExam.create.mock.calls[0][0].data).toMatchObject({ mixBasis: "PROFILE_UNAVAILABLE", weakTopics: [] });
-    expect(logError).toHaveBeenCalledWith("mock_exam_weighting_failed", { userId: "user-1", courseId: "course-1", step: "profile", errorType: "TypeError" });
+    expect(logError).toHaveBeenCalledWith("mock_exam_weighting_failed", { userId: "user-1", courseId: "course-1", step: "profile", errorType: "TypeError" }, expect.any(Error));
   });
 
   it("logs invalid weight inputs once per exam, with counts and reason codes only", async () => {

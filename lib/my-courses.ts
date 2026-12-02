@@ -15,7 +15,7 @@ export async function addCourseToMyCourses(userId: string, courseId: string): Pr
     return "added";
   } catch (error) {
     if (isUniqueViolation(error)) return "already_added";
-    logError("my_courses_add_failed", { userId, courseId, errorType: errorType(error) });
+    logError("my_courses_add_failed", { userId, courseId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -29,7 +29,7 @@ export async function getMyCourses(userId: string) {
     });
     return enrollments.map(enrollment => enrollment.course);
   } catch (error) {
-    logError("my_courses_retrieval_failed", { userId, errorType: errorType(error) });
+    logError("my_courses_retrieval_failed", { userId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -41,7 +41,7 @@ export async function isInMyCourses(userId: string, courseId: string) {
   try {
     return (await db.userCourse.count({ where: { userId, courseId } })) > 0;
   } catch (error) {
-    logError("my_courses_retrieval_failed", { userId, courseId, errorType: errorType(error) });
+    logError("my_courses_retrieval_failed", { userId, courseId, errorType: errorType(error) }, error);
     return false;
   }
 }
@@ -55,7 +55,7 @@ export async function removeCourseFromMyCourses(userId: string, courseId: string
     const { count } = await db.userCourse.deleteMany({ where: { userId, courseId } });
     return count > 0 ? "removed" : "not_in_list";
   } catch (error) {
-    logError("my_courses_remove_failed", { userId, courseId, errorType: errorType(error) });
+    logError("my_courses_remove_failed", { userId, courseId, errorType: errorType(error) }, error);
     throw error;
   }
 }

@@ -84,7 +84,7 @@ export async function getGeneratedPracticeQuestions(userId: string, courseId: st
     });
     return questions.filter(item => hasCurrentPracticeSource(item, courseId));
   } catch (error) {
-    logError("practice_generation_failed", { userId, courseId, operation: "read", errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("practice_generation_failed", { userId, courseId, operation: "read", errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw error;
   }
 }

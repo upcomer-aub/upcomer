@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CourseList } from "@/components/course-list";
+import { Icon } from "@/components/icons";
 import { getCatalogCourses, getCatalogFilterOptions, paginateCourses } from "@/lib/catalog";
 import { cleanText } from "@/lib/text";
 
@@ -21,24 +22,34 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     ...(filters.professorId ? { professorId: filters.professorId } : {}),
     page: String(number),
   })}`;
-  return <><h1>Browse Courses</h1><p className="muted">Open a course to see its previous exams and materials.</p>
+  return <><section className="hero" aria-labelledby="browse-courses">
+    <span className="eyebrow">Exam prep, made simple</span>
+    <h1 id="browse-courses">Browse Courses</h1>
+    <p className="hero-lead">Open a course to see its previous exams and materials, then practise with real past questions and mock exams.</p>
+    <ul className="hero-stats" aria-label="What you get">
+      <li><Icon name="file" size={16} />Past exam papers</li>
+      <li><Icon name="pencil" size={16} />Question practice</li>
+      <li><Icon name="timer" size={16} />Timed mock exams</li>
+      <li><Icon name="chat" size={16} />Student advice</li>
+    </ul>
     <form className="search" action="/" method="get" role="search">
-      <input type="search" name="q" defaultValue={filters.query} placeholder="Search by course code or name" aria-label="Search courses" />
+      <label className="search-field"><Icon name="search" /><input type="search" name="q" defaultValue={filters.query} placeholder="Search by course code or name" aria-label="Search courses" /></label>
       <select name="facultyId" defaultValue={filters.facultyId} aria-label="Filter by faculty">
         <option value="">All faculties</option>        {faculties.map(faculty => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}
       </select>
       <select name="professorId" defaultValue={filters.professorId} aria-label="Filter by professor">
         <option value="">All professors</option>        {professors.map(professor => <option key={professor.id} value={professor.id}>{professor.name}</option>)}
       </select>
-      <button className="button" type="submit">Search</button>
+      <button className="button" type="submit"><Icon name="search" size={16} />Search</button>
     </form>
+  </section>
     {unknownFaculty && <p className="muted" role="status">The selected faculty doesn&apos;t exist.</p>}
     {unknownProfessor && <p className="muted" role="status">The selected professor doesn&apos;t exist.</p>}
     <CourseList courses={courses} emptyMessage={filtered ? "No courses found." : "No courses are available yet."} />
     {totalPages > 1 && <nav className="pagination" aria-label="Course pages">
-      {page > 1 && <Link className="button" href={pageHref(page - 1)}>← Previous</Link>}
+      {page > 1 && <Link className="button" href={pageHref(page - 1)}><Icon name="back" size={16} />Previous</Link>}
       <span className="muted">Page {page} of {totalPages}</span>
-      {page < totalPages && <Link className="button" href={pageHref(page + 1)}>Next →</Link>}
+      {page < totalPages && <Link className="button" href={pageHref(page + 1)}>Next<Icon name="arrow" size={16} className="icon-arrow" /></Link>}
     </nav>}
   </>;
 }

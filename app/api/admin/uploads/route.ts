@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       if (error.reason === "type_required") return failure(error.reason, error.message, error.status, { detected: await detectTypeOfRefusedUpload(form) });
       return failure(error.reason, error.message, error.status);
     }
-    logError("upload_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("upload_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return failure("upload_failed", "The upload failed. Please try again.", 500);
   }
 }

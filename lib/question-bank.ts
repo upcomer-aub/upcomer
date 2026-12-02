@@ -142,7 +142,7 @@ export async function rebuildQuestionBank(courseId: string): Promise<RebuildResu
     logGroupingDecisions(courseId, decisions, result.questionCount);
     return result;
   } catch (error) {
-    logError("question_grouping_failed", { courseId, errorType: errorType(error) });
+    logError("question_grouping_failed", { courseId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -259,7 +259,7 @@ export async function getQuestionBankFilterOptions(courseId: string) {
       professors: unique(papers.map(paper => paper.professor)),
     };
   } catch (error) {
-    logError("question_bank_retrieval_failed", { courseId, errorType: errorType(error) });
+    logError("question_bank_retrieval_failed", { courseId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -280,7 +280,7 @@ export async function getQuestionBankOverview(includeUnprocessed = false) {
       .filter(course => questionCounts.has(course.id) || course._count.questionGroups > 0)
       .map(({ _count, ...course }) => ({ ...course, groupCount: _count.questionGroups, ...(questionCounts.get(course.id) ?? { papers: 0, questions: 0 }) }));
   } catch (error) {
-    logError("question_bank_retrieval_failed", { errorType: errorType(error) });
+    logError("question_bank_retrieval_failed", { errorType: errorType(error) }, error);
     throw error;
   }
 }

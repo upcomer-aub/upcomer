@@ -41,7 +41,7 @@ export async function getCatalogFilterOptions() {
     ]);
     return { faculties, professors };
   } catch (error) {
-    logError("catalog_filter_options_retrieval_failed", { errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("catalog_filter_options_retrieval_failed", { errorType: error instanceof Error ? error.name : "Unknown" }, error);
     throw error;
   }
 }

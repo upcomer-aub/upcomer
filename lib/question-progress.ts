@@ -83,7 +83,7 @@ export async function getCourseProgress(userId: string, courseId: string): Promi
       select: { id: true, groupId: true, sourceQuestionIds: true, doneAt: true },
     });
   } catch (error) {
-    logError("question_progress_retrieval_failed", { userId, courseId, errorType: errorType(error) });
+    logError("question_progress_retrieval_failed", { userId, courseId, errorType: errorType(error) }, error);
     throw error;
   }
   const progress: CourseProgress = new Map();
@@ -97,7 +97,7 @@ export async function getCourseProgress(userId: string, courseId: string): Promi
       if (groupId) progress.set(groupId, { doneAt: row.doneAt });
     }
   } catch (error) {
-    logError("question_progress_failed", { userId, courseId, operation: "relink", errorType: errorType(error) });
+    logError("question_progress_failed", { userId, courseId, operation: "relink", errorType: errorType(error) }, error);
   }
   return progress;
 }
@@ -149,7 +149,7 @@ export async function markQuestion(userId: string, input: MarkInput): Promise<Ma
     if (saved.operation !== "unchanged") logError("question_progress_saved", { userId, courseId: saved.courseId, groupId, operation: saved.operation });
     return { ok: true, courseId: saved.courseId, done };
   } catch (error) {
-    logError("question_progress_failed", { userId, groupId, operation: "mark", errorType: errorType(error) });
+    logError("question_progress_failed", { userId, groupId, operation: "mark", errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

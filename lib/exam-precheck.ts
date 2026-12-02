@@ -38,7 +38,7 @@ async function checkExam(fileId: string, aiPipeline: boolean): Promise<QuestionC
       if (error.reason === "no_questions" && aiPipeline) return { status: "unclear", reason: error.reason, message: processingReason(error.reason) };
       return none(error.reason);
     }
-    logError("exam_processing_retrieval_failed", { fileId, operation: "question_check", errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("exam_processing_retrieval_failed", { fileId, operation: "question_check", errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return { status: "unknown" };
   }
 }
@@ -63,7 +63,7 @@ export async function getProcessingOutcome(fileId: string): Promise<ProcessingOu
     if (run.status === ProcessingStatus.FAILED) return { ok: false, reason: run.reason ?? "unexpected" };
     return { ok: true, questionCount: await db.question.count({ where: { fileId } }) };
   } catch (error) {
-    logError("exam_processing_retrieval_failed", { fileId, operation: "processing_outcome", errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("exam_processing_retrieval_failed", { fileId, operation: "processing_outcome", errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return null;
   }
 }

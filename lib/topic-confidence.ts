@@ -38,7 +38,7 @@ export async function getCourseTopics(courseId: string): Promise<CourseTopic[]> 
     }
     return [...topics].map(([key, topic]) => ({ topicKey: key, topic })).sort((a, b) => a.topicKey.localeCompare(b.topicKey));
   } catch (error) {
-    logError("learning_profile_retrieval_failed", { courseId, source: "topic_confidence", errorType: errorType(error) });
+    logError("learning_profile_retrieval_failed", { courseId, source: "topic_confidence", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -49,7 +49,7 @@ export async function getTopicConfidence(userId: string, courseId: string): Prom
     const rows = await db.learningTopic.findMany({ where: { userId, courseId }, select: { topicKey: true, confidence: true } });
     return new Map(rows.map(row => [row.topicKey, row.confidence]));
   } catch (error) {
-    logError("learning_profile_retrieval_failed", { userId, courseId, source: "topic_confidence", errorType: errorType(error) });
+    logError("learning_profile_retrieval_failed", { userId, courseId, source: "topic_confidence", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -105,7 +105,7 @@ export async function saveTopicConfidence(userId: string, courseId: string, entr
     logError("topic_confidence_saved", { userId, courseId, ratedTopics: String(counts.rated), skippedTopics: String(counts.skipped), unchangedTopics: String(counts.unchanged) });
     return { ok: true, ...counts };
   } catch (error) {
-    logError("topic_confidence_save_failed", { userId, courseId, errorType: errorType(error) });
+    logError("topic_confidence_save_failed", { userId, courseId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

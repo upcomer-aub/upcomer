@@ -154,7 +154,7 @@ describe("rebuildQuestionBank", () => {
     mocks.findCourse.mockResolvedValue({ id: "course-a" });
     mocks.transaction.mockRejectedValue(failure("PrismaClientKnownRequestError"));
     expect(await rebuildQuestionBank("course-a")).toEqual({ ok: false, error: "unexpected" });
-    expect(mocks.logError).toHaveBeenCalledWith("question_grouping_failed", { courseId: "course-a", errorType: "PrismaClientKnownRequestError" });
+    expect(mocks.logError).toHaveBeenCalledWith("question_grouping_failed", { courseId: "course-a", errorType: "PrismaClientKnownRequestError" }, expect.any(Error));
   });
 });
 
@@ -267,7 +267,7 @@ describe("getQuestionBankFilterOptions", () => {
   it("logs and rethrows a failure", async () => {
     mocks.findFiles.mockRejectedValue(failure("PrismaClientInitializationError"));
     await expect(getQuestionBankFilterOptions("course-a")).rejects.toThrow();
-    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: "course-a", errorType: "PrismaClientInitializationError" });
+    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: "course-a", errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
 });
 

@@ -62,7 +62,7 @@ describe("checkAlternativeVersion (fix list L4)", () => {
   it("can't tell (null) when a read fails, and logs IDs and the error type only", async () => {
     db.mockExamQuestion.findMany.mockRejectedValue(Object.assign(new Error("connection lost Explain the handshake."), { name: "PrismaClientKnownRequestError", code: "P1001" }));
     expect(await checkAlternativeVersion("student-1", "mock-2")).toBeNull();
-    expect(logError).toHaveBeenCalledWith("mock_exam_version_failed", { userId: "student-1", mockExamId: "mock-2", entity: "check", errorType: "PrismaClientKnownRequestError", errorCode: "P1001" });
+    expect(logError).toHaveBeenCalledWith("mock_exam_version_failed", { userId: "student-1", mockExamId: "mock-2", entity: "check", errorType: "PrismaClientKnownRequestError", errorCode: "P1001" }, expect.any(Error));
     expect(JSON.stringify(logError.mock.calls)).not.toContain("handshake");
   });
 });

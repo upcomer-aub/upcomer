@@ -91,7 +91,7 @@ export async function getConsolidatedExam(courseId: string, examType?: OfferedEx
     getQuestionBank(courseId),
     // Only published papers count (US-13): a pending or rejected submission never changes X or Y.
     db.courseFile.findMany({ where: { courseId, ...COUNTED_EXAM_PAPERS, ...(examType && { examType }) }, select: { id: true } }).catch(error => {
-      logError("question_bank_retrieval_failed", { courseId, source: "consolidated_exam", errorType: errorType(error) });
+      logError("question_bank_retrieval_failed", { courseId, source: "consolidated_exam", errorType: errorType(error) }, error);
       throw error;
     }),
   ]);

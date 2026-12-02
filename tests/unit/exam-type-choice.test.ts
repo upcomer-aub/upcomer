@@ -22,7 +22,7 @@ describe("getExamTypeChoices", () => {
   it("logs a failed read with IDs only and fails the page", async () => {
     mocks.groupBy.mockRejectedValue(new TypeError("boom"));
     await expect(getExamTypeChoices("course-a")).rejects.toThrow("boom");
-    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: "course-a", source: "exam_type_choices", errorType: "TypeError" });
+    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: "course-a", source: "exam_type_choices", errorType: "TypeError" }, expect.any(Error));
   });
 });
 

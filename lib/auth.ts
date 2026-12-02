@@ -52,7 +52,7 @@ export async function createAccount(input: { name: string; email: string; passwo
       logError("signup_failed", { reason: "email_taken" });
       return { created: false, error: "email_taken" };
     }
-    logError("signup_failed", { reason: "db_error", errorType: errorType(error) });
+    logError("signup_failed", { reason: "db_error", errorType: errorType(error) }, error);
     return { created: false, error: "unexpected" };
   }
 }
@@ -67,7 +67,7 @@ export async function authenticate(email: string, password: string): Promise<{ u
     }
     return { user };
   } catch (error) {
-    logError("login_failed", { reason: "db_error", errorType: errorType(error) });
+    logError("login_failed", { reason: "db_error", errorType: errorType(error) }, error);
     return { error: "unexpected" };
   }
 }
@@ -91,7 +91,7 @@ export async function endSession() {
   try {
     await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
   } catch (error) {
-    logError("logout_failed", { errorType: errorType(error) });
+    logError("logout_failed", { errorType: errorType(error) }, error);
   }
 }
 
@@ -113,7 +113,7 @@ export async function getCurrentUser(): Promise<User | null> {
     Sentry.setUser({ id: session.user.id });
     return session.user;
   } catch (error) {
-    logError("session_validation_failed", { reason: "db_error", errorType: errorType(error) });
+    logError("session_validation_failed", { reason: "db_error", errorType: errorType(error) }, error);
     return null;
   }
 }

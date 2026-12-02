@@ -101,7 +101,7 @@ describe("account creation", () => {
     error.name = "PrismaClientInitializationError";
     userCreate.mockRejectedValue(error);
     expect(await createAccount(valid)).toEqual({ created: false, error: "unexpected" });
-    expect(logError).toHaveBeenCalledWith("signup_failed", { reason: "db_error", errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("signup_failed", { reason: "db_error", errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
 });
 
@@ -132,7 +132,7 @@ describe("login", () => {
     error.name = "PrismaClientKnownRequestError";
     userFindUnique.mockRejectedValue(error);
     expect(await authenticate(student.email, valid.password)).toEqual({ error: "unexpected" });
-    expect(logError).toHaveBeenCalledWith("login_failed", { reason: "db_error", errorType: "PrismaClientKnownRequestError" });
+    expect(logError).toHaveBeenCalledWith("login_failed", { reason: "db_error", errorType: "PrismaClientKnownRequestError" }, expect.any(Error));
   });
 });
 
@@ -185,7 +185,7 @@ describe("sessions", () => {
     sessionFindUnique.mockRejectedValue(error);
     cookieStore.set(SESSION_COOKIE, "raw-token");
     expect(await getCurrentUser()).toBeNull();
-    expect(logError).toHaveBeenCalledWith("session_validation_failed", { reason: "db_error", errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("session_validation_failed", { reason: "db_error", errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
   it("deletes the session row and the cookie on logout", async () => {
     cookieStore.set(SESSION_COOKIE, "raw-token");
@@ -204,7 +204,7 @@ describe("sessions", () => {
     cookieStore.set(SESSION_COOKIE, "raw-token");
     await expect(endSession()).resolves.toBeUndefined();
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
-    expect(logError).toHaveBeenCalledWith("logout_failed", { errorType: "PrismaClientKnownRequestError" });
+    expect(logError).toHaveBeenCalledWith("logout_failed", { errorType: "PrismaClientKnownRequestError" }, expect.any(Error));
   });
 });
 

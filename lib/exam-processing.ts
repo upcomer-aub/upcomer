@@ -53,7 +53,7 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
   try {
     file = await db.courseFile.findUnique({ where: { id: fileId }, select: { id: true, courseId: true, category: true, status: true, mimeType: true, storageKey: true, updatedAt: true } });
   } catch (error) {
-    logError("exam_processing_failed", { fileId, stage: ProcessingStage.EXTRACTION, reason: "unexpected", errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("exam_processing_failed", { fileId, stage: ProcessingStage.EXTRACTION, reason: "unexpected", errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return { ok: false as const, reason: "unexpected" };
   }
   if (!file || file.category !== FileCategory.EXAM || file.status !== FileStatus.PUBLISHED) {
@@ -65,7 +65,7 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
     run = await startRun(file, retry, expectedRunId);
   } catch (error) {
     const reason = error instanceof ProcessingSuperseded ? "superseded" : "unexpected";
-    logError("exam_processing_failed", { fileId, stage: ProcessingStage.EXTRACTION, reason, errorType: errorType(error) });
+    logError("exam_processing_failed", { fileId, stage: ProcessingStage.EXTRACTION, reason, errorType: errorType(error) }, error);
     return { ok: false as const, reason };
   }
   if (!run) {
@@ -135,7 +135,7 @@ export async function processExamFile(fileId: string, { retry = false, expectedR
     await saveFailure.catch(recordError => {
       logError("exam_processing_record_failed", { ...context, stage, reason, errorType: errorType(recordError) });
     });
-    logError("exam_processing_failed", { ...context, stage, reason, errorType: errorType(error), durationMs: String(Math.round(performance.now() - started)) });
+    logError("exam_processing_failed", { ...context, stage, reason, errorType: errorType(error), durationMs: String(Math.round(performance.now() - started)) }, error);
     return { ok: false as const, runId: run.id, reason };
   }
 }
@@ -151,7 +151,7 @@ export async function getExamProcessingRuns() {
       orderBy: { createdAt: "desc" },
     });
   } catch (error) {
-    logError("exam_processing_retrieval_failed", { errorType: errorType(error) });
+    logError("exam_processing_retrieval_failed", { errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -166,7 +166,7 @@ export async function retryFailedExam(fileId: string, expectedRunId?: string) {
     }
     retryRunId = latest.id;
   } catch (error) {
-    logError("exam_processing_failed", { fileId, retry: "true", reason: "unexpected", errorType: errorType(error) });
+    logError("exam_processing_failed", { fileId, retry: "true", reason: "unexpected", errorType: errorType(error) }, error);
     return { ok: false as const, reason: "unexpected" };
   }
   // Checked again under the lock when the run starts.

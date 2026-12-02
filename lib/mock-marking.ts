@@ -168,7 +168,7 @@ async function markSubmittedExam(userId: string, mockExamId: string): Promise<Ma
         delivered = await deliverEvents(userId, exam.courseId, events);
       } catch (error) {
         // The marking is saved; only the profile update failed. It is logged for an admin; the student still sees the marks.
-        logError("mock_exam_marking_evidence_failed", { ...context, errorType: errorType(error) });
+        logError("mock_exam_marking_evidence_failed", { ...context, errorType: errorType(error) }, error);
         delivered = { recorded: 0, skipped: events.length };
       }
       try {
@@ -176,7 +176,7 @@ async function markSubmittedExam(userId: string, mockExamId: string): Promise<Ma
         delivered.recorded += generated.recorded;
         delivered.skipped += generated.skipped;
       } catch (error) {
-        logError("mock_exam_marking_evidence_failed", { ...context, source: "generated", errorType: errorType(error) });
+        logError("mock_exam_marking_evidence_failed", { ...context, source: "generated", errorType: errorType(error) }, error);
         delivered.skipped += generatedMarks.filter(item => item.generatedQuestionId && item.outcome !== "NO_KEY").length;
       }
       logError("mock_exam_marked", {
@@ -188,7 +188,7 @@ async function markSubmittedExam(userId: string, mockExamId: string): Promise<Ma
       return { ok: true, marked: true, counts, eventsRecorded: delivered.recorded, eventsSkipped: delivered.skipped };
     });
   } catch (error) {
-    logError("mock_exam_marking_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_marking_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -258,7 +258,7 @@ export async function saveAnswerKey(adminId: string, input: { courseId: string; 
       return { ok: true, removed: false };
     });
   } catch (error) {
-    logError("answer_key_save_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("answer_key_save_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

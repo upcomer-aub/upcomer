@@ -66,7 +66,7 @@ export async function reportAdvice(userId: string, input: AdviceReportInput): Pr
     logError("advice_report_submitted", { reportId: outcome.id, courseId: outcome.courseId, adviceId, category: reason, userId });
     return { ok: true, reportId: outcome.id, courseId: outcome.courseId };
   } catch (error) {
-    logError("advice_report_failed", { adviceId, userId, errorType: errorType(error) });
+    logError("advice_report_failed", { adviceId, userId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

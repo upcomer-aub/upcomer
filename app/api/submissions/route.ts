@@ -81,7 +81,7 @@ export async function POST(request: Request) {
       const detected = error.reason === "type_required" ? await detectTypeOfRefusedUpload(form) : undefined;
       return backToForm(reply, error.reason, courseId, category, error.status, detected);
     }
-    logError("submission_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("submission_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return backToForm(reply, "submission_failed", courseId, category, 500);
   }
 }

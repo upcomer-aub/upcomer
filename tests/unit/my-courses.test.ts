@@ -38,7 +38,7 @@ describe("adding a course to My Courses", () => {
     courseFindUnique.mockResolvedValue({ id: course.id });
     enrollmentCreate.mockRejectedValue(error);
     await expect(addCourseToMyCourses("user-1", course.id)).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("my_courses_add_failed", { userId: "user-1", courseId: course.id, errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("my_courses_add_failed", { userId: "user-1", courseId: course.id, errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
 });
 
@@ -61,6 +61,6 @@ describe("reading My Courses", () => {
     error.name = "PrismaClientKnownRequestError";
     enrollmentFindMany.mockRejectedValue(error);
     await expect(getMyCourses("user-1")).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("my_courses_retrieval_failed", { userId: "user-1", errorType: "PrismaClientKnownRequestError" });
+    expect(logError).toHaveBeenCalledWith("my_courses_retrieval_failed", { userId: "user-1", errorType: "PrismaClientKnownRequestError" }, expect.any(Error));
   });
 });

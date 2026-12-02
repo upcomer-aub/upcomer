@@ -141,7 +141,7 @@ describe("getConsolidatedExam", () => {
   it("logs a failed paper lookup without any question text and rethrows it", async () => {
     mocks.findFiles.mockRejectedValue(Object.assign(new Error("Define a socket. connection refused"), { name: "PrismaClientInitializationError" }));
     await expect(getConsolidatedExam(course.id)).rejects.toThrow();
-    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: course.id, source: "consolidated_exam", errorType: "PrismaClientInitializationError" });
+    expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", { courseId: course.id, source: "consolidated_exam", errorType: "PrismaClientInitializationError" }, expect.any(Error));
     expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain("socket");
   });
   it("lets the question bank log its own failure and rethrows it", async () => {

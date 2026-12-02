@@ -32,9 +32,10 @@ const stop = (server: ChildProcess) => { if (server.pid) try { process.kill(-ser
 // Mean and median of one path at a fixed rate, well below what the server can do, so it measures cost and not queueing.
 async function measure(path: string) {
   const values: number[] = [];
-  const instance = autocannon({ url: `${BASE}${path}`, connections: 4, overallRate: RATE, duration: SECONDS });
-  instance.on("response", (_client: unknown, _status: number, _bytes: number, ms: number) => values.push(ms));
-  await instance;
+  await new Promise<void>((resolve, reject) => {
+    const instance = autocannon({ url: `${BASE}${path}`, connections: 4, overallRate: RATE, duration: SECONDS }, error => (error ? reject(error) : resolve()));
+    instance.on("response", (_client, _status, _bytes, ms) => values.push(ms));
+  });
   const sorted = values.sort((a, b) => a - b);
   return { mean: sorted.reduce((sum, ms) => sum + ms, 0) / Math.max(1, sorted.length), p50: percentile(sorted, 0.5), count: sorted.length };
 }

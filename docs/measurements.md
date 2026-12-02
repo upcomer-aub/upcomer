@@ -2,22 +2,22 @@
 
 Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, where it comes from, and its target. Targets were confirmed on 2026-12-01.
 
-**Status:** this file defines the measurements. Sections marked *planned* describe collection that is not built yet.
+**Status:** collection, the Performance page, coverage and the load and reliability tools are built. Load and reliability results are added once the perf environment exists.
 
 ## Targets
 
 | Metric | Plain meaning | How it is computed | Source | Target |
 | --- | --- | --- | --- | --- |
-| Availability | How often Upcomer was working | Minutes with a passing health check ÷ minutes that should have had one, over 24 h and 7 d | Health-check records (planned); uptime monitor (Task 3) | ≥ 99% |
-| Server-side response time p50 / p95 / p99 | How long the server takes to answer: typical, slow, slowest | Nearest-rank percentile of request duration, per route template | In-app timing (planned) | Page p95 < 500 ms |
+| Availability | How often Upcomer was working | Minutes with a passing health check ÷ minutes that should have had one, over 24 h and 7 d | Health-check records; uptime monitor (Task 3) | ≥ 99% |
+| Server-side response time p50 / p95 / p99 | How long the server takes to answer: typical, slow, slowest | Nearest-rank percentile of request duration, per route template | In-app timing | Page p95 < 500 ms |
 | End-to-end response time p50 / p95 / p99 | How long a visitor waits for the HTML, network included | Nearest-rank percentile of JMeter elapsed time, per step and page | JMeter on a GitHub Actions runner | Page p95 < 1 s at normal load |
 | Cold first request | The wait when the server has been idle or has just started | The first request of a run, reported alone and left out of steady-state percentiles | JMeter / probe | Report only |
-| Throughput | Requests handled per second | Requests ÷ seconds | In-app counts (planned); JMeter | Report only |
-| Error rate | Share of requests that failed | In-app: 5xx and thrown errors ÷ requests. JMeter: any failed assertion (wrong status or wrong page) or timeout ÷ samples | In-app (planned); JMeter | < 1% at normal load |
-| Active users now | Signed-in students using Upcomer right now | Distinct users with a request in the last 5 minutes | Session activity (planned) | Report only |
+| Throughput | Requests handled per second | Requests ÷ seconds | In-app counts; JMeter | Report only |
+| Error rate | Share of requests that failed | In-app: 5xx and thrown errors ÷ requests. JMeter: any failed assertion (wrong status or wrong page) or timeout ÷ samples | In-app; JMeter | < 1% at normal load |
+| Active users now | Signed-in students using Upcomer right now | Distinct users with a request in the last 5 minutes | Session activity | Report only |
 | Max concurrent users | How many students can use it at once before it gets too slow | The largest step where end-to-end p95 and error rate still meet their targets, and the first step where one does not | JMeter step test | Report the breaking point |
-| Slowest DB queries | Where the database is slow | Queries over 200 ms, grouped by SQL operation and table | Prisma query events (planned) | Top 5, each with a fix idea |
-| Page experience | How the page feels in a real browser | 75th percentile of LCP, INP and CLS per page | Web Vitals (planned) | "Good": LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 |
+| Slowest DB queries | Where the database is slow | Queries over 200 ms, grouped by SQL operation and table | Prisma query events | Top 5, each with a fix idea |
+| Page experience | How the page feels in a real browser | 75th percentile of LCP, INP and CLS per page | Web Vitals | "Good": LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 |
 
 **Normal load is 50 virtual users with think time** (confirmed). Assumption: one large course of about 300 students the night before an exam, with about 1 in 6 active at once (300 ÷ 6 = 50). It is an estimate, not a measurement of real usage. 100 and 200 users are stress levels: they are reported, and the targets are not expected to hold there.
 
@@ -63,3 +63,114 @@ Coverage is the share of code that the automated tests run. It shows code no tes
 - **Included:** `lib/`, `app/`, `components/`, `middleware.ts`, `instrumentation.ts` (`.ts` and `.tsx`). A file no test loads counts as 0%.
 - **Excluded:** type declarations (`*.d.ts`), the generated Prisma client, configuration files, tests, `prisma/` (schema, seeds), `scripts/`, `eval/`, `perf/`, CSS and fonts.
 - **E2E tests** are not instrumented. They are reported as a table of features and the Playwright specs that exercise them.
+
+### Coverage baseline (unchanged main)
+
+Measured on commit `12781a3`, whose `lib/`, `app/` and `components/` are identical to `main` at `8ed2b31`. 224 files. CI run [46739982780](https://github.com/upcomer-aub/upcomer/actions/runs/46739982780). Vitest 3.2 had left 41 files with bracketed folder names (such as `[courseId]`) out of one or both suites instead of counting them as 0%; they are added back here at 0%, and later runs count them (`tests/coverage-report/bracket-paths.ts`).
+
+| Suite | Lines | Branches | Functions | Statements |
+| --- | --- | --- | --- | --- |
+| Unit | 85.4% | 77.7% | 87.5% | 84.1% |
+| Integration (CI Postgres) | 52.8% | 38.5% | 47.7% | 50.9% |
+| Combined | 92.6% | 85.0% | 93.2% | 91.5% |
+
+The two suites map 1 of 14,076 places differently (in `lib/files.ts`), so the combined numbers are exact to 0.01%.
+
+| Layer (combined) | Lines | Branches | Functions | Statements |
+| --- | --- | --- | --- | --- |
+| `app/` | 90.5% | 79.7% | 90.9% | 89.6% |
+| `components/` | 52.4% | 67.1% | 66.6% | 50.7% |
+| `lib/` | 96.5% | 89.1% | 96.9% | 95.2% |
+| `middleware.ts` | 100% | 100% | 100% | 100% |
+
+| Feature (combined) | Lines | Branches | Functions | Statements |
+| --- | --- | --- | --- | --- |
+| Auth and profile | 99.3% | 93.0% | 100% | 99.4% |
+| Courses | 95.2% | 87.5% | 98.0% | 93.8% |
+| Question bank | 97.4% | 93.8% | 98.7% | 96.8% |
+| Practice and progress | 96.4% | 84.9% | 97.5% | 95.5% |
+| Ingestion and pipeline | 95.8% | 88.4% | 96.1% | 94.2% |
+| Admin | 91.4% | 80.5% | 91.6% | 89.9% |
+| Advice | 90.4% | 81.5% | 83.3% | 89.7% |
+| Mock exams | 84.8% | 81.9% | 89.7% | 83.6% |
+| Shared (logger, rate limit, theme, text helpers) | 77.4% | 74.3% | 70.0% | 74.7% |
+
+`components/` is low because most client components are tested through their pages, which the unit tests render on the server; their browser-only code (event handlers, the countdown) runs only in the E2E tests, which are not instrumented.
+
+**Proposed thresholds** (a ratchet, about one point below the baseline; not enforced until confirmed):
+
+| Suite | Lines | Branches | Functions | Statements |
+| --- | --- | --- | --- | --- |
+| Unit | 84% | 76% | 86% | 83% |
+| Integration | 51% | 37% | 46% | 49% |
+| Combined | 91% | 84% | 92% | 90% |
+
+### E2E tests by feature
+
+| Feature | Playwright specs |
+| --- | --- |
+| Sign up, log in, My Courses | `auth-my-courses`, `critical-journey` |
+| Password reset | `password-reset` |
+| Profile | `profile` |
+| Catalog and search | `course-discovery`, `critical-journey` |
+| Course workspace, exams, materials, opening files | `course-workspace`, `critical-journey`, `exam-card-feedback` |
+| Question bank and ordered exam | `question-bank`, `consolidated-exam`, `consolidated-exam-edge-cases`, `question-screenshots` |
+| Question reports (student and admin) | `question-reports` |
+| Question corrections (admin) | `admin-question-corrections` |
+| Study progress, personal order | `study-progress`, `personal-order` |
+| Topic confidence, strengths, covered topics, study next | `topic-confidence`, `topic-strengths`, `topic-covered`, `study-next`, `untagged-topics` |
+| Practice sets (weak topics) | `practice-set` |
+| Generated practice questions (AI) | `shared-ai` (fake AI provider), `ali-slim-sprint4` |
+| Mock exams: create, sit, timed, autosave | `mock-exams` |
+| Mock exam versions | `mock-exam-versions` |
+| Marking and answer keys | `mock-marking` |
+| Results and AI feedback | `mock-results`, `shared-ai` |
+| Walkthroughs | `walkthroughs` |
+| Advice: publish, feed, edit, votes, replies, reports, separation | `advice-feed`, `advice-changes`, `advice-votes`, `advice-comments`, `advice-reports`, `advice-separation` |
+| Advice moderation (admin) | `advice-moderation` |
+| Student submissions and review | `student-submissions`, `admin-submission-review` |
+| Uploads and exam processing (admin) | `admin-uploads`, `admin-exam-processing`, `exam-processing-reliability` |
+| File metadata, replace and remove (admin) | `admin-file-metadata`, `ali-slim-sprint4` |
+| Catalog management (admin) | `admin-catalog` |
+| Monitoring | `admin-monitoring` |
+| Performance page and public endpoints | `admin-performance` |
+| **No E2E test** | Rebuilding a question bank with the AI pipeline (admin); review of AI-generated rubrics (admin), except where `shared-ai` opens the page; the real DeepSeek provider (every AI test uses a fake one by design) |
+
+### Riskiest untested code
+
+From the combined baseline: code that no unit or integration test runs, ordered by risk (permissions and data first). The E2E tests may reach some of it in a browser; that is not measured. For the owners of each area; this task writes no tests in other members' areas.
+
+| # | Where | Untested | A test should check |
+| --- | --- | --- | --- |
+| 1 | `lib/answer-key-actions.ts` | All of `saveAnswerKeyAction` and `reviewGeneratedRubricAction` | A student or visitor is refused before anything is saved; the key text never appears in the redirect URL |
+| 2 | `lib/files.ts:18`, `:52-59` | Refusing a storage key that leaves the storage folder; the missing-file and unsafe-key branches | `../` and absolute keys are refused and logged as `invalid_storage_key`; a missing file gives `missing_file` with its course |
+| 3 | `lib/file-management.ts:38`, `:60-66`, `:139` | Refusing a destination outside the storage folder; cleanup when the file is already gone; rollback after a failed replace | A symlinked or escaping destination is refused with nothing changed; a failed replace leaves no staged file behind |
+| 4 | `app/question-previews/[questionId]/[region]/route.ts:29`, `:45`, `:48`, `:55` | A bad region number; a stored file that no longer matches the question's file; a page or crop outside the PDF | Each answers "unavailable" and never renders another file |
+| 5 | `app/courses/[courseId]/advice/actions.ts` | All of `publishAdviceAction` | The author is the session user even when the form names another; a refusal keeps the typed values out of the URL |
+| 6 | `app/courses/[courseId]/mock-exams/[mockExamId]/results/feedback-action.ts` | All of it | A visitor is sent to log in; nothing goes to DeepSeek unless consent is exactly "deepseek"; only IDs reach the URL |
+| 7 | `lib/mock-marking.ts:60-64`, `:74-77`, `:201-218` | Recording outcomes one by one after a batch fails; two markings of one exam at once; the answer-key list and one group | A failed event batch still records the rest; concurrent marking marks once; a group of another course is not returned |
+| 8 | `components/mock-exam-timer.tsx` (112 of 124 statements) | The countdown's autosave and the final save at zero | A save during a lost session says so and keeps the typed answers; the final save submits once; a failed save is retried |
+| 9 | `lib/mock-results.ts:20-24`, `:39-41` | The results rate limit; marking a submitted exam before showing results | The 61st read in a minute is refused and logged; an exam that cannot be marked shows `not_marked`, never unmarked results |
+| 10 | `lib/question-bank-actions.ts:10-21` | All of `rebuildWithAi` | An unknown course gives `not_found`; an AI or extraction failure changes nothing and returns its reason; a stale snapshot is refused |
+
+Items 1, 7 and 9 are in Task 4's owner's own earlier work (marking and results, US-49 and US-50).
+
+## Reliability and recovery (perf only)
+
+Every experiment runs on the `perf` environment. The failure is caused by hand in Railway's dashboard, and the reliability probe (`.github/workflows/reliability-probe.yml`, `perf/probe.ts`) watches from a GitHub runner.
+
+| Number | Plain meaning | How it is computed |
+| --- | --- | --- |
+| Time to detect | How long until the health check noticed | From the last good probe before the failure to the first failed `/api/health`. The failure began at most one probe interval earlier, so this is the longest it can have taken |
+| Time to recover | How long until visitors were served again | From the same start to the first of 3 good probes in a row (health and a real course page) with no failure after them |
+| Availability during the experiment | Share of probes that worked | Probes where both the health check and the page passed ÷ all probes |
+| Errors users saw | What a visitor got instead of the page | The page probe's failures by kind: no connection, timeout, 5xx, wrong content |
+| Data safety | Whether a confirmed save was ever lost | Every second probe saves a new answer to a mock exam ("Save progress"). Afterwards the stored answer must be the last one the app confirmed, or a later one it never confirmed. Saves during the outage are counted as confirmed, refused clearly, sent to log in, or failed with an error page |
+
+The probe checks every 5 s, so every time is exact to about 5 s. The health endpoint is public and says only ok or fail; which dependency failed is in the `HealthCheck` table and on the Performance page.
+
+**Soak test:** 30 minutes at about half the breaking point's users. p95, error rate and the server's memory should stay flat; CPU and memory are read from Railway at the start and the end.
+
+**AI unavailable:** with the AI features switched off, each AI page should say the feature is unavailable and every other page should work.
+
+Results are added here and on the Performance page once the experiments have run.

@@ -1,0 +1,782 @@
+{
+  "commit": "12781a35565a068a228e7ff4c200278a3aa33405",
+  "measuredAt": "2026-12-01T21:19:00Z",
+  "files": 224,
+  "note": "Baseline on unchanged main code (8ed2b31); 41 bracketed-folder files added back at 0%.",
+  "suites": {
+    "unit": {
+      "total": {
+        "lines": {
+          "covered": 4544,
+          "total": 5317
+        },
+        "branches": {
+          "covered": 4500,
+          "total": 5788
+        },
+        "functions": {
+          "covered": 1324,
+          "total": 1513
+        },
+        "statements": {
+          "covered": 5700,
+          "total": 6775
+        }
+      },
+      "areas": {
+        "Auth and profile": {
+          "lines": {
+            "covered": 297,
+            "total": 299
+          },
+          "branches": {
+            "covered": 228,
+            "total": 245
+          },
+          "functions": {
+            "covered": 66,
+            "total": 66
+          },
+          "statements": {
+            "covered": 357,
+            "total": 359
+          }
+        },
+        "Shared": {
+          "lines": {
+            "covered": 79,
+            "total": 102
+          },
+          "branches": {
+            "covered": 61,
+            "total": 82
+          },
+          "functions": {
+            "covered": 21,
+            "total": 30
+          },
+          "statements": {
+            "covered": 89,
+            "total": 119
+          }
+        },
+        "Courses": {
+          "lines": {
+            "covered": 141,
+            "total": 148
+          },
+          "branches": {
+            "covered": 154,
+            "total": 176
+          },
+          "functions": {
+            "covered": 49,
+            "total": 50
+          },
+          "statements": {
+            "covered": 169,
+            "total": 180
+          }
+        },
+        "Admin": {
+          "lines": {
+            "covered": 718,
+            "total": 916
+          },
+          "branches": {
+            "covered": 727,
+            "total": 1055
+          },
+          "functions": {
+            "covered": 233,
+            "total": 276
+          },
+          "statements": {
+            "covered": 873,
+            "total": 1141
+          }
+        },
+        "Ingestion and pipeline": {
+          "lines": {
+            "covered": 998,
+            "total": 1077
+          },
+          "branches": {
+            "covered": 839,
+            "total": 995
+          },
+          "functions": {
+            "covered": 262,
+            "total": 285
+          },
+          "statements": {
+            "covered": 1288,
+            "total": 1425
+          }
+        },
+        "Advice": {
+          "lines": {
+            "covered": 464,
+            "total": 523
+          },
+          "branches": {
+            "covered": 474,
+            "total": 595
+          },
+          "functions": {
+            "covered": 104,
+            "total": 132
+          },
+          "statements": {
+            "covered": 580,
+            "total": 661
+          }
+        },
+        "Practice and progress": {
+          "lines": {
+            "covered": 631,
+            "total": 797
+          },
+          "branches": {
+            "covered": 623,
+            "total": 899
+          },
+          "functions": {
+            "covered": 200,
+            "total": 240
+          },
+          "statements": {
+            "covered": 816,
+            "total": 1037
+          }
+        },
+        "Question bank": {
+          "lines": {
+            "covered": 497,
+            "total": 512
+          },
+          "branches": {
+            "covered": 556,
+            "total": 600
+          },
+          "functions": {
+            "covered": 159,
+            "total": 161
+          },
+          "statements": {
+            "covered": 621,
+            "total": 645
+          }
+        },
+        "Mock exams": {
+          "lines": {
+            "covered": 719,
+            "total": 943
+          },
+          "branches": {
+            "covered": 838,
+            "total": 1141
+          },
+          "functions": {
+            "covered": 230,
+            "total": 273
+          },
+          "statements": {
+            "covered": 907,
+            "total": 1208
+          }
+        }
+      },
+      "layers": {
+        "root": {
+          "lines": {
+            "covered": 11,
+            "total": 11
+          },
+          "branches": {
+            "covered": 10,
+            "total": 10
+          },
+          "functions": {
+            "covered": 3,
+            "total": 3
+          },
+          "statements": {
+            "covered": 14,
+            "total": 14
+          }
+        },
+        "app/": {
+          "lines": {
+            "covered": 672,
+            "total": 742
+          },
+          "branches": {
+            "covered": 934,
+            "total": 1173
+          },
+          "functions": {
+            "covered": 181,
+            "total": 199
+          },
+          "statements": {
+            "covered": 772,
+            "total": 861
+          }
+        },
+        "components/": {
+          "lines": {
+            "covered": 194,
+            "total": 370
+          },
+          "branches": {
+            "covered": 405,
+            "total": 603
+          },
+          "functions": {
+            "covered": 98,
+            "total": 147
+          },
+          "statements": {
+            "covered": 231,
+            "total": 455
+          }
+        },
+        "lib/": {
+          "lines": {
+            "covered": 3667,
+            "total": 4194
+          },
+          "branches": {
+            "covered": 3151,
+            "total": 4002
+          },
+          "functions": {
+            "covered": 1042,
+            "total": 1164
+          },
+          "statements": {
+            "covered": 4683,
+            "total": 5445
+          }
+        }
+      }
+    },
+    "integration": {
+      "total": {
+        "lines": {
+          "covered": 2807,
+          "total": 5316
+        },
+        "branches": {
+          "covered": 2233,
+          "total": 5788
+        },
+        "functions": {
+          "covered": 723,
+          "total": 1513
+        },
+        "statements": {
+          "covered": 3452,
+          "total": 6774
+        }
+      },
+      "areas": {
+        "Auth and profile": {
+          "lines": {
+            "covered": 12,
+            "total": 299
+          },
+          "branches": {
+            "covered": 0,
+            "total": 245
+          },
+          "functions": {
+            "covered": 0,
+            "total": 66
+          },
+          "statements": {
+            "covered": 12,
+            "total": 359
+          }
+        },
+        "Shared": {
+          "lines": {
+            "covered": 47,
+            "total": 102
+          },
+          "branches": {
+            "covered": 33,
+            "total": 82
+          },
+          "functions": {
+            "covered": 9,
+            "total": 30
+          },
+          "statements": {
+            "covered": 52,
+            "total": 119
+          }
+        },
+        "Courses": {
+          "lines": {
+            "covered": 32,
+            "total": 147
+          },
+          "branches": {
+            "covered": 26,
+            "total": 176
+          },
+          "functions": {
+            "covered": 10,
+            "total": 50
+          },
+          "statements": {
+            "covered": 40,
+            "total": 179
+          }
+        },
+        "Admin": {
+          "lines": {
+            "covered": 317,
+            "total": 916
+          },
+          "branches": {
+            "covered": 257,
+            "total": 1055
+          },
+          "functions": {
+            "covered": 53,
+            "total": 276
+          },
+          "statements": {
+            "covered": 370,
+            "total": 1141
+          }
+        },
+        "Ingestion and pipeline": {
+          "lines": {
+            "covered": 636,
+            "total": 1077
+          },
+          "branches": {
+            "covered": 520,
+            "total": 995
+          },
+          "functions": {
+            "covered": 163,
+            "total": 285
+          },
+          "statements": {
+            "covered": 796,
+            "total": 1425
+          }
+        },
+        "Advice": {
+          "lines": {
+            "covered": 303,
+            "total": 523
+          },
+          "branches": {
+            "covered": 219,
+            "total": 595
+          },
+          "functions": {
+            "covered": 66,
+            "total": 132
+          },
+          "statements": {
+            "covered": 357,
+            "total": 661
+          }
+        },
+        "Question bank": {
+          "lines": {
+            "covered": 318,
+            "total": 512
+          },
+          "branches": {
+            "covered": 236,
+            "total": 600
+          },
+          "functions": {
+            "covered": 90,
+            "total": 161
+          },
+          "statements": {
+            "covered": 385,
+            "total": 645
+          }
+        },
+        "Practice and progress": {
+          "lines": {
+            "covered": 587,
+            "total": 797
+          },
+          "branches": {
+            "covered": 458,
+            "total": 899
+          },
+          "functions": {
+            "covered": 163,
+            "total": 240
+          },
+          "statements": {
+            "covered": 745,
+            "total": 1037
+          }
+        },
+        "Mock exams": {
+          "lines": {
+            "covered": 555,
+            "total": 943
+          },
+          "branches": {
+            "covered": 484,
+            "total": 1141
+          },
+          "functions": {
+            "covered": 169,
+            "total": 273
+          },
+          "statements": {
+            "covered": 695,
+            "total": 1208
+          }
+        }
+      },
+      "layers": {
+        "root": {
+          "lines": {
+            "covered": 0,
+            "total": 11
+          },
+          "branches": {
+            "covered": 0,
+            "total": 10
+          },
+          "functions": {
+            "covered": 0,
+            "total": 3
+          },
+          "statements": {
+            "covered": 0,
+            "total": 14
+          }
+        },
+        "app/": {
+          "lines": {
+            "covered": 15,
+            "total": 742
+          },
+          "branches": {
+            "covered": 9,
+            "total": 1173
+          },
+          "functions": {
+            "covered": 2,
+            "total": 199
+          },
+          "statements": {
+            "covered": 18,
+            "total": 861
+          }
+        },
+        "components/": {
+          "lines": {
+            "covered": 0,
+            "total": 370
+          },
+          "branches": {
+            "covered": 0,
+            "total": 603
+          },
+          "functions": {
+            "covered": 0,
+            "total": 147
+          },
+          "statements": {
+            "covered": 0,
+            "total": 455
+          }
+        },
+        "lib/": {
+          "lines": {
+            "covered": 2792,
+            "total": 4193
+          },
+          "branches": {
+            "covered": 2224,
+            "total": 4002
+          },
+          "functions": {
+            "covered": 721,
+            "total": 1164
+          },
+          "statements": {
+            "covered": 3434,
+            "total": 5444
+          }
+        }
+      }
+    },
+    "combined": {
+      "total": {
+        "lines": {
+          "covered": 4928,
+          "total": 5317
+        },
+        "branches": {
+          "covered": 4920,
+          "total": 5788
+        },
+        "functions": {
+          "covered": 1411,
+          "total": 1513
+        },
+        "statements": {
+          "covered": 6203,
+          "total": 6775
+        }
+      },
+      "areas": {
+        "Admin": {
+          "lines": {
+            "covered": 838,
+            "total": 916
+          },
+          "branches": {
+            "covered": 850,
+            "total": 1055
+          },
+          "functions": {
+            "covered": 253,
+            "total": 276
+          },
+          "statements": {
+            "covered": 1026,
+            "total": 1141
+          }
+        },
+        "Ingestion and pipeline": {
+          "lines": {
+            "covered": 1032,
+            "total": 1077
+          },
+          "branches": {
+            "covered": 880,
+            "total": 995
+          },
+          "functions": {
+            "covered": 274,
+            "total": 285
+          },
+          "statements": {
+            "covered": 1343,
+            "total": 1425
+          }
+        },
+        "Advice": {
+          "lines": {
+            "covered": 473,
+            "total": 523
+          },
+          "branches": {
+            "covered": 485,
+            "total": 595
+          },
+          "functions": {
+            "covered": 110,
+            "total": 132
+          },
+          "statements": {
+            "covered": 593,
+            "total": 661
+          }
+        },
+        "Practice and progress": {
+          "lines": {
+            "covered": 769,
+            "total": 797
+          },
+          "branches": {
+            "covered": 764,
+            "total": 899
+          },
+          "functions": {
+            "covered": 234,
+            "total": 240
+          },
+          "statements": {
+            "covered": 991,
+            "total": 1037
+          }
+        },
+        "Question bank": {
+          "lines": {
+            "covered": 499,
+            "total": 512
+          },
+          "branches": {
+            "covered": 563,
+            "total": 600
+          },
+          "functions": {
+            "covered": 159,
+            "total": 161
+          },
+          "statements": {
+            "covered": 625,
+            "total": 645
+          }
+        },
+        "Courses": {
+          "lines": {
+            "covered": 141,
+            "total": 148
+          },
+          "branches": {
+            "covered": 154,
+            "total": 176
+          },
+          "functions": {
+            "covered": 49,
+            "total": 50
+          },
+          "statements": {
+            "covered": 169,
+            "total": 180
+          }
+        },
+        "Mock exams": {
+          "lines": {
+            "covered": 800,
+            "total": 943
+          },
+          "branches": {
+            "covered": 935,
+            "total": 1141
+          },
+          "functions": {
+            "covered": 245,
+            "total": 273
+          },
+          "statements": {
+            "covered": 1010,
+            "total": 1208
+          }
+        },
+        "Shared": {
+          "lines": {
+            "covered": 79,
+            "total": 102
+          },
+          "branches": {
+            "covered": 61,
+            "total": 82
+          },
+          "functions": {
+            "covered": 21,
+            "total": 30
+          },
+          "statements": {
+            "covered": 89,
+            "total": 119
+          }
+        },
+        "Auth and profile": {
+          "lines": {
+            "covered": 297,
+            "total": 299
+          },
+          "branches": {
+            "covered": 228,
+            "total": 245
+          },
+          "functions": {
+            "covered": 66,
+            "total": 66
+          },
+          "statements": {
+            "covered": 357,
+            "total": 359
+          }
+        }
+      },
+      "layers": {
+        "app/": {
+          "lines": {
+            "covered": 672,
+            "total": 742
+          },
+          "branches": {
+            "covered": 936,
+            "total": 1173
+          },
+          "functions": {
+            "covered": 181,
+            "total": 199
+          },
+          "statements": {
+            "covered": 772,
+            "total": 861
+          }
+        },
+        "components/": {
+          "lines": {
+            "covered": 194,
+            "total": 370
+          },
+          "branches": {
+            "covered": 405,
+            "total": 603
+          },
+          "functions": {
+            "covered": 98,
+            "total": 147
+          },
+          "statements": {
+            "covered": 231,
+            "total": 455
+          }
+        },
+        "lib/": {
+          "lines": {
+            "covered": 4051,
+            "total": 4194
+          },
+          "branches": {
+            "covered": 3569,
+            "total": 4002
+          },
+          "functions": {
+            "covered": 1129,
+            "total": 1164
+          },
+          "statements": {
+            "covered": 5186,
+            "total": 5445
+          }
+        },
+        "root": {
+          "lines": {
+            "covered": 11,
+            "total": 11
+          },
+          "branches": {
+            "covered": 10,
+            "total": 10
+          },
+          "functions": {
+            "covered": 3,
+            "total": 3
+          },
+          "statements": {
+            "covered": 14,
+            "total": 14
+          }
+        }
+      }
+    }
+  }
+}

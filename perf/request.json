@@ -1,1 +1,1 @@
-{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "search-500", "steps": [500], "note": "Narrowing N between 400 (met) and 600 (missed): 500 students." }
+{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "search-550", "steps": [550], "note": "Narrowing N between 500 (met) and 600 (missed): 550 students." }

@@ -1,5 +1,7 @@
 # Measurements: definitions
 
+Every number on one page: [measurements-summary.md](measurements-summary.md).
+
 Owner: Mohammed Al-Haiqi (Task 4). What each number means, how it is computed, where it comes from, and its target. Targets were confirmed on 2026-12-01.
 
 **Status:** collection, the Performance page and coverage are built; the load, concurrency, soak and reliability results below were measured on the `perf` environment on 2026-12-02.

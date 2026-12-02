@@ -1,0 +1,37 @@
+# Task 4: watches the perf environment while a failure is caused in Railway by hand (docs/measurements.md, Reliability).
+# Started by pushing perf/probe-request.json on feat/measurements: { name, url, seconds, intervalSeconds }. perf/guard.ts
+# refuses the live site.
+name: Reliability probe
+
+on:
+  push:
+    branches: [feat/measurements]
+    paths: [perf/probe-request.json]
+
+concurrency:
+  group: reliability-probe
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsx perf/probe.ts
+        env:
+          PERF_STUDENT_PASSWORD: ${{ secrets.PERF_STUDENT_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reliability-probe
+          path: perf-output/
+          retention-days: 30

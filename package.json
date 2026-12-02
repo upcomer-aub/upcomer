@@ -19,6 +19,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:seed-demo": "tsx prisma/seed-demo.ts",
+    "perf:seed": "tsx perf/seed.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

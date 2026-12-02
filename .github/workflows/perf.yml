@@ -1,0 +1,107 @@
+# Task 4: load tests and the cost of the measurements. Started by pushing perf/request.json on feat/measurements (a manual
+# trigger only works for workflows already on main). The load runs only against the perf environment: perf/guard.ts refuses
+# the live site. See docs/measurements.md.
+name: Perf
+
+on:
+  push:
+    branches: [feat/measurements]
+    paths: [perf/request.json]
+
+# One run at a time, and a new request never cancels a run in progress.
+concurrency:
+  group: perf
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.read.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "kind=$(jq -r .kind perf/request.json)" >> "$GITHUB_OUTPUT"
+
+  overhead:
+    needs: request
+    if: needs.request.outputs.kind == 'overhead'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: upcomer_perf
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/upcomer_perf?schema=public
+      FILE_STORAGE_ROOT: public/uploads
+      AI_EXAM_PIPELINE_ENABLED: "false"
+      AI_MOCK_GRADING_MODE: keyword
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - run: npm run build
+      - run: npx tsx perf/overhead.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-overhead
+          path: perf-output/
+          retention-days: 30
+
+  load:
+    needs: request
+    if: contains(fromJSON('["smoke","full","soak"]'), needs.request.outputs.kind)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      JMETER_VERSION: 5.6.3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install JMeter
+        run: |
+          base="https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-${JMETER_VERSION}.tgz"
+          curl -fsSL -o jmeter.tgz "$base"
+          curl -fsSL -o jmeter.tgz.sha512 "$base.sha512"
+          echo "$(cut -d' ' -f1 jmeter.tgz.sha512)  jmeter.tgz" | sha512sum -c -
+          tar xzf jmeter.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-jmeter-${JMETER_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: Where the load comes from
+        run: echo "Runner $RUNNER_NAME, $(curl -fsS https://ipinfo.io/region 2>/dev/null || echo 'region unknown')" >> "$GITHUB_STEP_SUMMARY"
+      - run: npx tsx perf/load.ts
+        env:
+          PERF_STUDENT_PASSWORD: ${{ secrets.PERF_STUDENT_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-${{ needs.request.outputs.kind }}
+          path: perf-output/
+          retention-days: 30

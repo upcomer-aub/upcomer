@@ -1,6 +1,7 @@
 import { FileCategory, type ExamType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isOfferedExamType, latestYear, MAX_TOPIC_LENGTH, YEAR_MIN, type FileMetadataError, type FileMetadataFieldError, type FileMetadataReferenceError } from "@/lib/file-metadata-rules";
+import { examTypeMissing } from "@/lib/exam-type-backfill";
 import { logError } from "@/lib/logger";
 
 // Parsing, reference checks, and the admin service for file metadata (US-72). The upload service uses the same parsing and checks.
@@ -62,8 +63,9 @@ async function read<T>(context: Record<string, string | undefined>, query: () =>
   }
 }
 
-export const getAdminFiles = (courseId?: string) => read({ entity: "files", courseId }, () => db.courseFile.findMany({
-  where: courseId ? { courseId } : {},
+// `typeMissing`: only the exam papers that still need one of the four exam types (none, or Quiz or Other).
+export const getAdminFiles = (courseId?: string, { typeMissing = false }: { typeMissing?: boolean } = {}) => read({ entity: "files", courseId }, () => db.courseFile.findMany({
+  where: { ...(courseId && { courseId }), ...(typeMissing && examTypeMissing) },
   include: { course: { select: { id: true, code: true, name: true } }, professor: true, term: true },
   orderBy: [{ course: { code: "asc" } }, { createdAt: "desc" }],
 }));

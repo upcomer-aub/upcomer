@@ -118,7 +118,7 @@ test("a student chooses a topic, a length and a difficulty, and the exam follows
   // Easier, TCP, three questions: the three simplest TCP questions and nothing else.
   await generate(page, { topics: ["TCP"], length: "3", difficulty: "Easier" });
   await expect(page).toHaveURL(examUrl);
-  await expect(page.getByRole("heading", { name: "Mock Exam", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mock Final · 3 questions", level: 1 })).toBeVisible();
   await expect(page.locator("main")).toContainText("3 questions · Easier · TCP");
   await expect(questions(page)).toHaveCount(3);
   await expect(questions(page).locator(".eyebrow")).toHaveText([/Question 1 · TCP/, /Question 2 · TCP/, /Question 3 · TCP/]);

@@ -86,11 +86,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # archive.apache.org is throttled (over 10 minutes for one download), so the checked file is kept between runs and
+      # Apache's CDN is tried first. The checksum always comes from Apache and is always checked.
+      - uses: actions/cache@v4
+        with:
+          path: jmeter.tgz
+          key: jmeter-${{ env.JMETER_VERSION }}
       - name: Install JMeter
         run: |
-          base="https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-${JMETER_VERSION}.tgz"
-          curl -fsSL -o jmeter.tgz "$base"
-          curl -fsSL -o jmeter.tgz.sha512 "$base.sha512"
+          name="jmeter/binaries/apache-jmeter-${JMETER_VERSION}.tgz"
+          curl -fsSL -o jmeter.tgz.sha512 "https://archive.apache.org/dist/$name.sha512"
+          if ! echo "$(cut -d' ' -f1 jmeter.tgz.sha512)  jmeter.tgz" | sha512sum -c - 2>/dev/null; then
+            curl -fsSL --max-time 300 -o jmeter.tgz "https://dlcdn.apache.org/$name" || curl -fsSL -o jmeter.tgz "https://archive.apache.org/dist/$name"
+          fi
           echo "$(cut -d' ' -f1 jmeter.tgz.sha512)  jmeter.tgz" | sha512sum -c -
           tar xzf jmeter.tgz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-jmeter-${JMETER_VERSION}/bin" >> "$GITHUB_PATH"

@@ -39,7 +39,7 @@ export default async function AdvicePage({ params, searchParams }: { params: Pro
       <p className="notice" role="alert">You are opening advice pages too quickly. Wait a minute and try again.</p></>;
   }
   const sort = parseAdviceSort(rawSort);
-  const filters = { query: q, topic, examId, termId, page: page ? Number(page) : undefined, sort };
+  const filters = { query: q, topic, examId, termId, page: page ? Number(page) : undefined, sort, withTop: true };
   const [result, options] = await Promise.all([searchAdvice(courseId, user?.id ?? null, filters), getAdviceOptions(courseId)]);
   // Which advice on this page the viewer already reported (US-43); their own advice cannot be reported.
   const reportedIds = user ? await getOpenReportedAdviceIds(user.id, result.items.filter(item => !item.isMine).map(item => item.id)) : new Set<string>();
@@ -49,7 +49,8 @@ export default async function AdvicePage({ params, searchParams }: { params: Pro
   const [counts, threads] = await Promise.all([
     getHelpfulCounts(adviceIds, user?.id ?? null), getAdviceComments(courseId, adviceIds, user ? { id: user.id, role: user.role } : null),
   ]);
-  const sortParam = sort === "helpful" ? sort : undefined;
+  // Most helpful first is the default, so only "newest" goes into links.
+  const sortParam = sort === "newest" ? sort : undefined;
   // The current view, so a helpful mark comes back to the same search, filters, sort, and page.
   const view = Object.entries({ q, topic, examId, termId, sort: sortParam, page: String(result.page) }).flatMap(([key, value]) => (value ? [[key, value]] : []));
   const returnTo = keptAdviceQuery(new URLSearchParams(view).toString()).toString();
@@ -79,8 +80,8 @@ export default async function AdvicePage({ params, searchParams }: { params: Pro
         {options.terms.map(term => <option key={term.id} value={term.id}>{term.name}</option>)}
       </select>
       <select name="sort" defaultValue={sort} aria-label="Sort advice">
-        <option value="newest">Newest first</option>
         <option value="helpful">Most helpful first</option>
+        <option value="newest">Newest first</option>
       </select>
       <button className="button" type="submit">Search</button>
     </form>
@@ -97,7 +98,7 @@ export default async function AdvicePage({ params, searchParams }: { params: Pro
     {comment === "added" && <p className="notice" role="status">Your reply was posted.</p>}
     {comment === "deleted" && <p className="notice" role="status">The reply was deleted.</p>}
     {commentError && <p className="notice" role="alert">{commentMessage(commentError)}</p>}
-    <AdviceList items={result.items} page={result.page} canReport={Boolean(user)} reported={reportedIds} emptyMessage={filtered ? "No advice matches your search." : "No advice has been published for this course yet. Be the first."}
+    <AdviceList items={result.items} topId={result.topId} page={result.page} canReport={Boolean(user)} reported={reportedIds} emptyMessage={filtered ? "No advice matches your search." : "No advice has been published for this course yet. Be the first."}
       helpful={{ courseId, counts, returnTo, loggedIn: Boolean(user) }}
       discussion={{ courseId, threads, returnTo, loggedIn: Boolean(user), openThread: thread }} />
     {result.totalPages > 1 && <nav className="muted" aria-label="Pages">

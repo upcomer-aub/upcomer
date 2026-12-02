@@ -1,0 +1,8 @@
+/* The Top advice card (the most helpful post): a highlighted border and a badge. Theme tokens only, so light and dark
+   mode both work. */
+.top { border: 2px solid var(--primary); background: color-mix(in srgb, var(--tint) 55%, var(--surface)); box-shadow: var(--shadow-md); }
+.badge {
+  display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 .5rem; border-radius: var(--radius-pill);
+  background: var(--primary); color: var(--button-text); padding: .2rem .75rem; font-size: .85rem; font-weight: 700;
+}
+.badge::before { content: "★"; }

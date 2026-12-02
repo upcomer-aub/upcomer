@@ -12,7 +12,7 @@ vi.mock("@/lib/db", () => ({ db }));
 vi.mock("@/lib/logger", () => ({ logError, errorCode: (error: unknown) => (error as { code?: string } | null)?.code }));
 
 import { getHelpfulCounts, setAdviceHelpful } from "@/lib/advice-votes";
-import { helpfulLabel, keptAdviceQuery, parseAdviceSort, parseHelpful, voteMessage } from "@/lib/advice-vote-rules";
+import { helpfulLabel, keptAdviceQuery, parseAdviceSort, parseHelpful, TOP_ADVICE_MIN_VOTES, topAdviceId, voteMessage } from "@/lib/advice-vote-rules";
 import { resetRateLimits } from "@/lib/rate-limit";
 
 const events = () => logError.mock.calls.map(([event, context]) => ({ event, ...context }));
@@ -34,9 +34,15 @@ describe("advice vote rules (US-40)", () => {
     expect(parseHelpful("0")).toBe(false);
     for (const value of [null, "", "2", "true", "on", " 1"]) expect(parseHelpful(value)).toBeNull();
   });
-  it("sorts newest first unless most helpful is asked for", () => {
-    expect(parseAdviceSort("helpful")).toBe("helpful");
-    for (const value of [undefined, "", "newest", "HELPFUL", "votes", ["helpful"]]) expect(parseAdviceSort(value)).toBe("newest");
+  it("sorts most helpful first unless newest is asked for", () => {
+    expect(parseAdviceSort("newest")).toBe("newest");
+    for (const value of [undefined, "", "helpful", "NEWEST", "votes", ["newest"]]) expect(parseAdviceSort(value)).toBe("helpful");
+  });
+  it("names a Top advice only from 3 helpful marks", () => {
+    expect(TOP_ADVICE_MIN_VOTES).toBe(3);
+    expect(topAdviceId(null)).toBeNull();
+    for (const count of [0, 1, 2]) expect(topAdviceId({ id: "a1", count })).toBeNull();
+    for (const count of [3, 4, 50]) expect(topAdviceId({ id: "a1", count })).toBe("a1");
   });
   it("keeps only the advice page's search, filters, sort, and page when coming back", () => {
     const kept = keptAdviceQuery("q=labs&topic=TCP&sort=helpful&page=2&helpful=saved&helpful_error=x&evil=1");

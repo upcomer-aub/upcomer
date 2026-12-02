@@ -4,16 +4,19 @@ import { AdviceHelpful, type HelpfulView } from "@/components/advice-helpful";
 import type { PublicAdvice } from "@/lib/advice";
 import { SCOPE_LABELS } from "@/lib/advice-rules";
 import { SourceLabel } from "@/components/source-label";
+import styles from "./advice-list.module.css";
 
 // Shows advice exactly as students may see it: PublicAdvice has no author ID, and an anonymous post has no author name.
 // page: the feed page shown, so an author who edits or a student who reports comes back to it (US-36, US-43).
 // canReport: a logged-in viewer, who may report other students' advice (US-43); reported: the advice they already reported
 // and that is still waiting for an admin, which says so instead of offering the report again.
-export function AdviceList({ items, emptyMessage, page = 1, canReport = false, reported = new Set(), helpful, discussion }: {
-  items: PublicAdvice[]; emptyMessage: string; page?: number; canReport?: boolean; reported?: ReadonlySet<string>; helpful?: HelpfulView; discussion?: DiscussionView;
+// topId: the Top advice (the most helpful post, with enough marks), highlighted with a badge.
+export function AdviceList({ items, emptyMessage, topId = null, page = 1, canReport = false, reported = new Set(), helpful, discussion }: {
+  items: PublicAdvice[]; emptyMessage: string; topId?: string | null; page?: number; canReport?: boolean; reported?: ReadonlySet<string>; helpful?: HelpfulView; discussion?: DiscussionView;
 }) {
   if (!items.length) return <p className="muted">{emptyMessage}</p>;
-  return <>{items.map(advice => <article key={advice.id} id={`advice-${advice.id}`} className="card">
+  return <>{items.map(advice => <article key={advice.id} id={`advice-${advice.id}`} className={advice.id === topId ? `card ${styles.top}` : "card"}>
+    {advice.id === topId && <p className={styles.badge}>Top advice</p>}
     <SourceLabel kind="opinion" withNote={false} />
     <h3>{advice.title}</h3>
     <p className="muted">

@@ -3,7 +3,7 @@ import {
   ADVICE_BODY_MAX_LENGTH, ADVICE_LINK_TITLE_MAX_LENGTH, ADVICE_QUERY_MAX_LENGTH, ADVICE_TITLE_MAX_LENGTH, ANONYMOUS_AUTHOR_LABEL,
   cleanAdviceBody, collapseSpaces, FORMER_STUDENT_LABEL, isScopeName, parseResourceLink, topicKeyOf, type AdviceError, type AdviceScopeName,
 } from "@/lib/advice-rules";
-import type { AdviceSort } from "@/lib/advice-vote-rules";
+import { topAdviceId, type AdviceSort } from "@/lib/advice-vote-rules";
 import { db } from "@/lib/db";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { errorCode, logError } from "@/lib/logger";
@@ -155,8 +155,10 @@ export function toPublicAdvice(row: AdviceRow, viewerId: string | null): PublicA
 }
 
 // sort (US-40): "helpful" lists the most helpful first (ties: newest, then ID); anything else keeps newest first.
-export type AdviceFilters = { query?: string; topic?: string; examId?: string; termId?: string; page?: number; sort?: AdviceSort };
-export type AdvicePage = { items: PublicAdvice[]; total: number; page: number; totalPages: number };
+// withTop: also find the "Top advice" (the most helpful post matching the same search and filters, with at least
+// TOP_ADVICE_MIN_VOTES marks). It is shown first on page 1 in either order and left out of the other pages.
+export type AdviceFilters = { query?: string; topic?: string; examId?: string; termId?: string; page?: number; sort?: AdviceSort; withTop?: boolean };
+export type AdvicePage = { items: PublicAdvice[]; total: number; page: number; totalPages: number; topId: string | null };
 
 // The advice students may see in one course: visible, and not pointing at another course's exam paper or question
 // (US-38). Publishing refuses such a target (resolveScope), so this only guards against bad data: such advice is left out
@@ -240,12 +242,20 @@ const pageKey = (requested: unknown) => {
   return Number.isInteger(number) && number > 0 ? Math.min(number, MAX_PAGE_KEY) : 1;
 };
 
+const HELPFUL_ORDER = [{ votes: { _count: "desc" as const } }, { createdAt: "desc" as const }, { id: "desc" as const }];
+
+// The most helpful post, when it has enough marks to be the Top advice.
+async function readTop(where: Prisma.AdviceWhereInput) {
+  const best = await db.advice.findFirst({ where, orderBy: HELPFUL_ORDER, select: { ...adviceSelect, _count: { select: { votes: true } } } });
+  return best && topAdviceId({ id: best.id, count: best._count.votes }) ? best : null;
+}
+
 async function readPage(where: Prisma.AdviceWhereInput, requested: number, sort?: AdviceSort) {
   const total = await db.advice.count({ where });
   const totalPages = Math.max(1, Math.ceil(total / ADVICE_PAGE_SIZE));
   const page = Math.min(requested, totalPages);
   const rows = await db.advice.findMany({
-    where, select: adviceSelect, orderBy: [...(sort === "helpful" ? [{ votes: { _count: "desc" as const } }] : []), { createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * ADVICE_PAGE_SIZE, take: ADVICE_PAGE_SIZE,
+    where, select: adviceSelect, orderBy: sort === "helpful" ? HELPFUL_ORDER : [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * ADVICE_PAGE_SIZE, take: ADVICE_PAGE_SIZE,
   });
   return { rows, total, page, totalPages };
 }
@@ -269,16 +279,20 @@ export async function searchAdvice(courseId: string, viewerId: string | null, fi
   };
   const filtered = Boolean(query || topicKey || examId || termId);
   const key = pageKey(filters.page);
-  const toPage = (entry: Omit<CachedPage, "expiresAt">): AdvicePage =>
-    ({ items: entry.rows.map(row => toPublicAdvice(row, viewerId)), total: entry.total, page: entry.page, totalPages: entry.totalPages });
+  // The page's rows, with the Top advice (when asked for) moved first on page 1 and left out of every other page.
+  const toPage = (entry: Omit<CachedPage, "expiresAt">, top: AdviceRow | null = null): AdvicePage => {
+    const rows = top ? [...(entry.page === 1 ? [top] : []), ...entry.rows.filter(row => row.id !== top.id)] : entry.rows;
+    return { items: rows.map(row => toPublicAdvice(row, viewerId)), total: entry.total, page: entry.page, totalPages: entry.totalPages, topId: top?.id ?? null };
+  };
   try {
-    if (filtered || filters.sort === "helpful") return toPage(await readPage(where, key, filters.sort));
+    const top = filters.withTop ? await readTop(where) : null;
+    if (filtered || filters.sort === "helpful") return toPage(await readPage(where, key, filters.sort), top);
     const cached = cachedPage(courseId, key, Date.now());
-    if (cached) return await timed("advice_feed_cached", { courseId }, async () => toPage(cached));
+    if (cached) return await timed("advice_feed_cached", { courseId }, async () => toPage(cached, top));
     return await timed("advice_feed", { courseId }, async () => {
       const entry = await readPage(where, key);
       storePage(courseId, key, entry, Date.now());
-      return toPage(entry);
+      return toPage(entry, top);
     });
   } catch (error) {
     logError(filtered ? "advice_search_failed" : "advice_retrieval_failed", { courseId, errorType: errorType(error), errorCode: errorCode(error) });

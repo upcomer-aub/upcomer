@@ -7,20 +7,8 @@ import { logError } from "@/lib/logger";
 import { fillCourseSourceRegions } from "@/lib/question-preview-backfill";
 import { rebuildQuestionBank, regroupCourseInTransaction } from "@/lib/question-bank";
 
-const REASONS: Record<string, string> = {
-  no_text: "No extractable text was found in this PDF.",
-  no_questions: "No numbered questions were found in this PDF.",
-  unreadable_pdf: "The PDF could not be read.",
-  unsupported_type: "Question extraction supports PDF exams only.",
-  missing_file: "The stored file is missing or unavailable.",
-  grouping_failed: "The questions could not be grouped and ranked.",
-  ai_exam_unavailable: "AI exam processing is unavailable. Check the provider configuration or retry.",
-  ai_exam_invalid: "The AI returned an incomplete or invalid question ranking. Retry processing.",
-  ai_exam_too_large: "The course papers exceed the AI exam processing input limit.",
-  unexpected: "Processing failed unexpectedly.",
-  superseded: "The file changed or a newer processing attempt took over. Open the latest processing result.",
-};
-export const processingReason = (reason: string | null, fallback = REASONS.unexpected) => REASONS[reason ?? ""] ?? fallback;
+// Task 2 (C3): the messages moved, unchanged, to a pure module the review queue and upload route can load on their own.
+export { processingReason } from "@/lib/exam-processing-reasons";
 const STALE_RUN_MS = 15 * 60 * 1000;
 const errorType = (error: unknown) => error instanceof Error ? error.name : "Unknown";
 

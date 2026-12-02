@@ -32,7 +32,7 @@ export default async function AdviceReportsPage({ searchParams }: {
     : removed ? <p className="notice" role="status">The advice was removed. Students no longer see it, and its reports are resolved.</p>
     : kept ? <p className="notice" role="status">The advice was kept, and its reports are dismissed.</p>
     : null;
-  return <><Link className="back" href="/admin/catalog">← Back to catalog</Link><span className="eyebrow">Admin</span><h1>Advice Reports</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Advice Reports</h1>
     <p className="muted">Student advice that other students reported, reported longest ago first. Remove advice that breaks the rules; keep advice that does not.</p>
     {outcome}
     {total > 0 && <p className="muted" role="status">{plural(total, "advice")} with {plural(reportCount, "open report")}.</p>}

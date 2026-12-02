@@ -1,6 +1,7 @@
 import { getAdminUser } from "@/lib/auth";
 import { logError } from "@/lib/logger";
 import { processExamFile } from "@/lib/exam-processing";
+import { processingReason } from "@/lib/exam-processing-reasons";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-rules";
 import { parseUploadForm, saveUpload, UploadError } from "@/lib/uploads";
 
@@ -30,8 +31,14 @@ export async function POST(request: Request) {
   try {
     const { file, ...fields } = parseUploadForm(form);
     const record = await saveUpload({ ...fields, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
-    if (record.category === "EXAM") await processExamFile(record.id);
-    return Response.json({ file: { id: record.id, title: record.title, category: record.category, courseId: record.courseId, url: `/files/${encodeURIComponent(record.id)}` } }, { status: 201 });
+    // Task 2 (C3, QA 5.1): an exam is processed before this answer, so the form can say how many questions it gave, or
+    // why it gave none, instead of only "Uploaded". The reason is a fixed code and its fixed message, never file content.
+    let processing: { ok: true; questionCount: number } | { ok: false; reason: string; message: string } | undefined;
+    if (record.category === "EXAM") {
+      const run = await processExamFile(record.id);
+      processing = run.ok ? { ok: true, questionCount: run.questionCount } : { ok: false, reason: run.reason, message: processingReason(run.reason) };
+    }
+    return Response.json({ file: { id: record.id, title: record.title, category: record.category, courseId: record.courseId, url: `/files/${encodeURIComponent(record.id)}` }, ...(processing && { processing }) }, { status: 201 });
   } catch (error) {
     if (error instanceof UploadError) {
       // Storage and record failures are already logged with their cause by the upload service.

@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { getCourseById, addCourseAction } = vi.hoisted(() => ({ getCourseById: vi.fn(), addCourseAction: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction }));
+// Task 2: the page now reads the session to offer each role its own "share a file" action; these tests see a visitor.
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn().mockResolvedValue(null) }));
 import CoursePage from "@/app/courses/[courseId]/page";
 
 const course = {

@@ -18,7 +18,7 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
   const [status, summary, list] = await Promise.all([getAlertStatus(now), getMonitoringSummary(now), getLogEntries(filters, now)]);
   const events = [...Object.keys(EVENT_LEVELS)].sort();
 
-  return <><Link className="back" href="/admin/catalog">← Back to admin</Link><span className="eyebrow">Admin</span><h1>Monitoring</h1>
+  return <><Link className="back" href="/admin">← Admin</Link><span className="eyebrow">Admin</span><h1>Monitoring</h1>
     <p className="muted">Errors and warnings logged by every feature. Entries are kept for 30 days.</p>
 
     {status.active

@@ -8,6 +8,8 @@
 //   --catalog-only        add only the demo faculties, terms, courses, professors, and their links (no files, PDFs or
 //                         students). Works on a database that already has data: a faculty or course code, a term,
 //                         or a professor name (case ignored) that exists is reused; nothing existing is updated or deleted.
+//   --advice-cmps271      add demo advice to the existing CMPS271 course: 6 demo students, 8 posts, helpful marks, and
+//                         replies, each checked with the app's own advice rules. Adds only; never updates or deletes.
 //   --yes                 apply. With both modes the wipe runs first, then the catalog:
 //   npm run db:seed-demo -- --env-file .env.railway --wipe-keep-admins --catalog-only --yes
 //
@@ -20,6 +22,7 @@ import bcrypt from "bcryptjs";
 import type { ExamType, FileCategory } from "@prisma/client";
 import { createRng } from "../tests/reliability/rng";
 import { DEMO_COURSES, DEMO_FACULTIES, FIRST_NAMES, LAST_NAMES, type DemoCourse, type FacultyCode } from "./demo/catalog";
+import { ADVICE_COURSE_CODE, planAdviceSeed, SEED_COMMENTS, SEED_POSTS, SEED_STUDENTS } from "./demo/advice-cmps271";
 import { planCatalog, type CatalogPlan, type DesiredCatalog, type ExistingCatalog } from "./demo/catalog-plan";
 import { dbHost, loadTargetEnv, parseArgs, uncoveredModels, WIPE_ORDER, type SeedDemoArgs, type WipeModel } from "./demo/reset-tools";
 
@@ -49,10 +52,13 @@ const demoFolder = () => path.join(storageRoot(), DEMO_FOLDER);
 const demoId = { startsWith: DEMO };
 
 async function app() {
-  const [{ db }, metadata, uploads, auth] = await Promise.all([
-    import("../lib/db"), import("../lib/file-metadata"), import("../lib/uploads"), import("../lib/auth"),
+  const [{ db }, metadata, uploads, auth, advice] = await Promise.all([
+    import("../lib/db"), import("../lib/file-metadata"), import("../lib/uploads"), import("../lib/auth"), import("../lib/advice"),
   ]);
-  return { db, parseFileMetadata: metadata.parseFileMetadata, checkFileMetadata: metadata.checkFileMetadata, validateUploadFile: uploads.validateUploadFile, BCRYPT_COST: auth.BCRYPT_COST, PASSWORD_MIN_LENGTH: auth.PASSWORD_MIN_LENGTH };
+  return {
+    db, parseFileMetadata: metadata.parseFileMetadata, checkFileMetadata: metadata.checkFileMetadata, validateUploadFile: uploads.validateUploadFile,
+    BCRYPT_COST: auth.BCRYPT_COST, PASSWORD_MIN_LENGTH: auth.PASSWORD_MIN_LENGTH, resolveScope: advice.resolveScope,
+  };
 }
 type App = Awaited<ReturnType<typeof app>>;
 
@@ -379,6 +385,83 @@ async function seed(a: App) {
   return students;
 }
 
+// ---------- Advice for CMPS271 ----------
+
+async function adviceCmps271(a: App, apply: boolean) {
+  const { db } = a;
+  const course = await db.course.findUnique({ where: { code: ADVICE_COURSE_CODE }, select: { id: true, code: true, name: true } });
+  if (!course) throw new Error(`Course ${ADVICE_COURSE_CODE} does not exist. This mode never creates it.`);
+  const published = { courseId: course.id, status: "PUBLISHED" as const };
+  const [finals, topicRows] = await Promise.all([
+    db.courseFile.findMany({ where: { ...published, category: "EXAM", examType: "FINAL" }, select: { id: true, title: true, year: true, term: { select: { id: true, name: true } } } }),
+    db.courseFile.findMany({ where: { ...published, topic: { not: null } }, select: { topic: true } }),
+  ]);
+  const studentIds = SEED_STUDENTS.map(student => student.id);
+  const adviceIds = SEED_POSTS.map(post => post.id);
+  const [users, advice, votes, comments] = await Promise.all([
+    db.user.findMany({ where: { OR: [{ id: { in: studentIds } }, { email: { in: SEED_STUDENTS.map(student => student.email) } }] }, select: { id: true, email: true } }),
+    db.advice.findMany({ where: { id: { in: adviceIds } }, select: { id: true } }),
+    db.adviceVote.findMany({ where: { adviceId: { in: adviceIds } }, select: { adviceId: true, userId: true } }),
+    db.adviceComment.findMany({ where: { id: { in: SEED_COMMENTS.map(comment => comment.id) } }, select: { id: true } }),
+  ]);
+  const plan = planAdviceSeed(
+    { users, adviceIds: advice.map(row => row.id), votes, commentIds: comments.map(row => row.id) },
+    {
+      courseId: course.id, courseCode: course.code, now: new Date(),
+      finals: finals.map(file => ({ id: file.id, title: file.title, year: file.year, termId: file.term?.id ?? null, termName: file.term?.name ?? null })),
+      publishedTopics: topicRows.flatMap(row => (row.topic ? [row.topic] : [])),
+    },
+  );
+  // Every new post's scope, through the same check the publish form uses.
+  const scopes = new Map<string, NonNullable<Awaited<ReturnType<App["resolveScope"]>>>>();
+  for (const post of plan.posts.add) {
+    const scope = await a.resolveScope(course, post.scopePlan.kind, post.scopePlan.value);
+    if (scope) scopes.set(post.id, scope);
+    else plan.blocked.push(`${post.id}: the app refuses its ${post.scopePlan.kind} scope`);
+  }
+
+  const name = new Map(SEED_STUDENTS.map(student => [student.id, student.name]));
+  const marks = (id: string) => SEED_POSTS.find(post => post.id === id)!.helpfulFrom.length;
+  const [add, skip] = apply ? ["Added", "Skipped"] : ["Will ADD", "Will SKIP"];
+  console.log(`\nAdvice for ${course.code} ${course.name} (adds only; nothing is updated or deleted):`);
+  console.log(`Published Finals: ${finals.length ? finals.map(file => `${file.title}${file.year ? ` (${file.year})` : ""}${file.term ? `, ${file.term.name}` : ""}`).join("; ") : "none"}`);
+  console.log(`${add}:`);
+  console.log(`  demo students  ${plan.users.add.length}${plan.users.add.length ? `: ${plan.users.add.map(student => `${student.name} <${student.email}>`).join(", ")}` : ""}`);
+  console.log(`  posts          ${plan.posts.add.length}`);
+  for (const post of plan.posts.add) {
+    const scope = scopes.get(post.id);
+    const where = scope ? `${scope.scopeKind}${scope.scopeKind === "COURSE" ? "" : `: ${scope.scopeLabel}`}` : `${post.scopePlan.kind} (refused)`;
+    console.log(`    ${post.id.padEnd(22)} ${String(marks(post.id)).padStart(1)} helpful  ${where.padEnd(34)} ${post.isAnonymous ? "anonymous" : name.get(post.authorId)}  "${post.title}"${post.resourceUrl ? "  + link" : ""}${post.scopePlan.fellBack ? `  (whole course: ${post.scopePlan.fellBack})` : ""}`);
+  }
+  console.log(`  helpful marks  ${plan.votes.add.length}`);
+  console.log(`  replies        ${plan.comments.add.length}`);
+  console.log(`${skip} (already exist):`);
+  console.log(`  demo students  ${plan.users.skip.length}`);
+  console.log(`  posts          ${plan.posts.skip.length}`);
+  console.log(`  helpful marks  ${plan.votes.skip}`);
+  console.log(`  replies        ${plan.comments.skip.length}`);
+  if (plan.blocked.length) {
+    console.log(`Cannot be written yet${apply ? "" : " (--yes would refuse)"}:`);
+    for (const reason of plan.blocked) console.log(`  - ${reason}`);
+  }
+  if (!apply) return;
+  if (plan.blocked.length) throw new Error("Nothing was written: fix the problems above first.");
+  if (DEMO_PASSWORD.length < a.PASSWORD_MIN_LENGTH) throw new Error(`DEMO_PASSWORD must be at least ${a.PASSWORD_MIN_LENGTH} characters.`);
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, a.BCRYPT_COST);
+  await db.$transaction(async tx => {
+    await tx.user.createMany({ data: plan.users.add.map(student => ({ ...student, passwordHash })), skipDuplicates: true });
+    for (const post of plan.posts.add) {
+      await tx.advice.create({ data: {
+        id: post.id, courseId: course.id, authorId: post.authorId, isAnonymous: post.isAnonymous, ...scopes.get(post.id)!,
+        title: post.title, body: post.body, resourceUrl: post.resourceUrl ?? null, resourceTitle: post.resourceTitle ?? null, createdAt: post.createdAt,
+      } });
+    }
+    await tx.adviceVote.createMany({ data: plan.votes.add, skipDuplicates: true });
+    await tx.adviceComment.createMany({ data: plan.comments.add.map(comment => ({ id: comment.id, adviceId: comment.adviceId, authorId: comment.authorId, body: comment.body, createdAt: comment.createdAt })), skipDuplicates: true });
+  }, { maxWait: 30_000, timeout: 120_000 });
+  if (plan.users.add.length) console.log(`\nDemo student logins: ${plan.users.add.map(student => student.email).join(", ")} (password: the DEMO_PASSWORD env var, default "upcomer-demo")`);
+}
+
 // ---------- Wipe, keeping admins ----------
 
 type Table = { count: () => Promise<number>; deleteMany: () => Promise<{ count: number }> };
@@ -487,7 +570,13 @@ async function counts(a: App) {
 async function main() {
   const a = await app();
   try {
-    if (args.wipeKeepAdmins || args.catalogOnly) {
+    if (args.adviceCmps271) {
+      console.log(`Database: ${dbHost(process.env.DATABASE_URL)}`);
+      console.log(args.yes ? "Applying (--yes)." : "DRY RUN: nothing will be changed. Add --yes to apply.");
+      if (args.catalogOnly) await catalogOnly(a, { apply: args.yes, afterWipe: false });
+      await adviceCmps271(a, args.yes);
+      if (!args.yes) console.log("\nDRY RUN: nothing changed.");
+    } else if (args.wipeKeepAdmins || args.catalogOnly) {
       console.log(`Database: ${dbHost(process.env.DATABASE_URL)}`);
       console.log(args.yes ? "Applying (--yes)." : "DRY RUN: nothing will be changed. Add --yes to apply.");
       if (args.wipeKeepAdmins) await wipeKeepAdmins(a, args.yes);

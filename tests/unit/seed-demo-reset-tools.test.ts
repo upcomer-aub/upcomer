@@ -15,9 +15,10 @@ afterAll(async () => {
 
 describe("seed-demo options", () => {
   it("reads every option", () => {
-    expect(parseArgs([])).toEqual({ reset: false, wipeKeepAdmins: false, catalogOnly: false, yes: false });
+    expect(parseArgs([])).toEqual({ reset: false, wipeKeepAdmins: false, catalogOnly: false, adviceCmps271: false, yes: false });
     expect(parseArgs(["--env-file", ".env.railway", "--wipe-keep-admins", "--catalog-only", "--yes"]))
-      .toEqual({ envFile: ".env.railway", reset: false, wipeKeepAdmins: true, catalogOnly: true, yes: true });
+      .toEqual({ envFile: ".env.railway", reset: false, wipeKeepAdmins: true, catalogOnly: true, adviceCmps271: false, yes: true });
+    expect(parseArgs(["--env-file", ".env.railway", "--advice-cmps271", "--yes"])).toMatchObject({ adviceCmps271: true, yes: true, catalogOnly: false });
     expect(parseArgs(["--env-file=.env.test", "--catalog-only"])).toMatchObject({ envFile: ".env.test", catalogOnly: true, yes: false });
     expect(parseArgs(["--reset"])).toMatchObject({ reset: true });
   });
@@ -28,6 +29,8 @@ describe("seed-demo options", () => {
     expect(() => parseArgs(["--env-file", "--yes"])).toThrow(/needs a file path/);
     expect(() => parseArgs(["--reset", "--wipe-keep-admins"])).toThrow(/can't be combined/);
     expect(() => parseArgs(["--yes"])).toThrow(/only applies/);
+    expect(() => parseArgs(["--reset", "--advice-cmps271"])).toThrow(/can't be combined/);
+    expect(() => parseArgs(["--advice-cmps271", "--wipe-keep-admins"])).toThrow(/can't be combined/);
   });
 });
 

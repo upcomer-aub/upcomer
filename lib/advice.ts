@@ -46,7 +46,8 @@ type ScopeData = {
 };
 
 // Checks that the scope's target exists, is visible to students, and belongs to this course. Null means invalid.
-async function resolveScope(course: { id: string; code: string }, kind: AdviceScopeName, value: string): Promise<ScopeData | null> {
+// Also used by the demo seed (prisma/seed-demo.ts --advice-cmps271), so seeded advice passes the same check.
+export async function resolveScope(course: { id: string; code: string }, kind: AdviceScopeName, value: string): Promise<ScopeData | null> {
   const target = value.trim();
   if (kind === "COURSE") return { scopeKind: AdviceScopeKind.COURSE, scopeLabel: course.code };
   if (!target) return null;

@@ -4,10 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { Prisma } from "@prisma/client";
 
-export type SeedDemoArgs = { envFile?: string; reset: boolean; wipeKeepAdmins: boolean; catalogOnly: boolean; yes: boolean };
+export type SeedDemoArgs = { envFile?: string; reset: boolean; wipeKeepAdmins: boolean; catalogOnly: boolean; adviceCmps271: boolean; yes: boolean };
 
 export function parseArgs(argv: string[]): SeedDemoArgs {
-  const args: SeedDemoArgs = { reset: false, wipeKeepAdmins: false, catalogOnly: false, yes: false };
+  const args: SeedDemoArgs = { reset: false, wipeKeepAdmins: false, catalogOnly: false, adviceCmps271: false, yes: false };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === "--env-file" || arg.startsWith("--env-file=")) {
@@ -17,11 +17,13 @@ export function parseArgs(argv: string[]): SeedDemoArgs {
     } else if (arg === "--reset") args.reset = true;
     else if (arg === "--wipe-keep-admins") args.wipeKeepAdmins = true;
     else if (arg === "--catalog-only") args.catalogOnly = true;
+    else if (arg === "--advice-cmps271") args.adviceCmps271 = true;
     else if (arg === "--yes") args.yes = true;
-    else throw new Error(`Unknown option ${arg}. Options: --env-file <path>, --reset, --wipe-keep-admins, --catalog-only, --yes.`);
+    else throw new Error(`Unknown option ${arg}. Options: --env-file <path>, --reset, --wipe-keep-admins, --catalog-only, --advice-cmps271, --yes.`);
   }
-  if (args.reset && (args.wipeKeepAdmins || args.catalogOnly)) throw new Error("--reset can't be combined with --wipe-keep-admins or --catalog-only.");
-  if (args.yes && !args.wipeKeepAdmins && !args.catalogOnly) throw new Error("--yes only applies to --wipe-keep-admins and --catalog-only.");
+  if (args.reset && (args.wipeKeepAdmins || args.catalogOnly || args.adviceCmps271)) throw new Error("--reset can't be combined with --wipe-keep-admins, --catalog-only, or --advice-cmps271.");
+  if (args.adviceCmps271 && args.wipeKeepAdmins) throw new Error("--advice-cmps271 can't be combined with --wipe-keep-admins.");
+  if (args.yes && !args.wipeKeepAdmins && !args.catalogOnly && !args.adviceCmps271) throw new Error("--yes only applies to --wipe-keep-admins, --catalog-only, and --advice-cmps271.");
   return args;
 }
 

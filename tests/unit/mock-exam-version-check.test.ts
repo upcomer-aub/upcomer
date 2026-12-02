@@ -37,7 +37,7 @@ describe("checkAlternativeVersion (fix list L4)", () => {
     await checkAlternativeVersion("student-1", "mock-2");
     const [userId, input, avoid] = fits.mock.calls[0];
     expect(userId).toBe("student-1");
-    expect(input).toEqual({ courseId: "course-a", length: "3", difficulty: "HARD", topics: ["tcp"], includeGenerated: true, timeLimit: "30" });
+    expect(input).toEqual({ courseId: "course-a", length: "3", difficulty: "HARD", topics: ["tcp"], includeGenerated: true, timeLimit: "30", examType: "" });
     expect([...avoid.ids].sort()).toEqual(["g1", "gen-1"]);
     expect(avoid.texts.size).toBe(2);
   });

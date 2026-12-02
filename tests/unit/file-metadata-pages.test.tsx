@@ -46,7 +46,23 @@ describe("admin files list", () => {
     expect(html).toContain("Final · Spring · 2025 · Professor A · Routing");
     expect(html).toContain('href="/admin/files/file-1"');
     expect(html).toContain('aria-label="Edit Final Exam 2025"');
-    expect(getAdminFiles).toHaveBeenCalledWith(undefined);
+    expect(getAdminFiles).toHaveBeenCalledWith(undefined, { typeMissing: false });
+  });
+  it("lists only the exam papers whose exam type is missing, and says what each one lacks", async () => {
+    getAdminFiles.mockResolvedValue([{ ...listed, id: "file-n", examType: null }, { ...listed, id: "file-q", examType: "QUIZ" }]);
+    const html = renderToStaticMarkup(await AdminFilesPage(query({ type: "missing", courseId: "course-eece350" })));
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/files");
+    expect(getAdminFiles).toHaveBeenCalledWith("course-eece350", { typeMissing: true });
+    expect(html).toContain('<option value="missing" selected="">Exam type missing</option>');
+    expect(html).toContain("Exam type missing · Spring");
+    expect(html).toContain("Quiz (choose an exam type) · Spring");
+    getAdminFiles.mockResolvedValue([]);
+    expect(renderToStaticMarkup(await AdminFilesPage(query({ type: "missing" })))).toContain("Every exam paper has its exam type.");
+  });
+  it("never reads a file for a non-admin", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    await expect(AdminFilesPage(query({ type: "missing" }))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(getAdminFiles).not.toHaveBeenCalled();
   });
   it("tags pending and rejected submissions as hidden from students (US-13)", async () => {
     getAdminFiles.mockResolvedValue([{ ...listed, id: "file-p", status: "PENDING" }, { ...listed, id: "file-r", status: "REJECTED" }, { ...listed, status: "PUBLISHED" }]);
@@ -57,7 +73,7 @@ describe("admin files list", () => {
   });
   it("filters by course", async () => {
     const html = renderToStaticMarkup(await AdminFilesPage(query({ courseId: "course-eece330" })));
-    expect(getAdminFiles).toHaveBeenCalledWith("course-eece330");
+    expect(getAdminFiles).toHaveBeenCalledWith("course-eece330", { typeMissing: false });
     expect(html).toContain('<option value="course-eece330" selected="">EECE330 — Data Structures</option>');
   });
   it("shows the empty state and an unknown course", async () => {

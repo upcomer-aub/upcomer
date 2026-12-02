@@ -36,6 +36,10 @@ const FRESH = `Describe how TCP flow control uses the receive window ${stamp}.`;
 const PENDING = `Explain slow start in TCP congestion control ${stamp}.`;
 const ids = { stored: `${courseId}-q1`, fresh: `${courseId}-q2`, pending: `${courseId}-q3` };
 const walkthroughUrl = (questionId: string, course = courseId) => `/courses/${course}/questions/${questionId}/walkthrough`;
+// Every paper is a Final, so the course has one exam type and the Upcomer Exam chooses it without asking: its links carry
+// ?exam=final, so a walkthrough opened from it leads back to that exam.
+const examSlug = "final";
+const examQuery = `?exam=${examSlug}`;
 const steps = [
   { title: "Read what is asked", explanation: "The question asks how a TCP connection is opened.", basis: "question", quote: "the TCP three way handshake establishes a connection", verified: true, unverifiedReason: null },
   { title: "Recall the three segments", explanation: "SYN, then SYN-ACK, then ACK. Shown as text: <b>bold</b>", basis: "method", quote: null, verified: false, unverifiedReason: "method" },
@@ -124,9 +128,10 @@ test("each Upcomer Exam question links to its walkthrough (without AI: only the 
   await page.goto(`/courses/${courseId}/exam`);
   const links = main(page).getByRole("link", { name: /^Step-by-step walkthrough of question \d+$/ });
   await expect(links).toHaveCount(aiKeySet ? 2 : 1);
-  if (!aiKeySet) await expect(links.first()).toHaveAttribute("href", walkthroughUrl(ids.stored));
+  if (!aiKeySet) await expect(links.first()).toHaveAttribute("href", `${walkthroughUrl(ids.stored)}${examQuery}`);
   await links.first().click();
-  await expect(page).toHaveURL(/\/questions\/[^/]+\/walkthrough$/);
+  await expect(page).toHaveURL(new RegExp(`/questions/[^/]+/walkthrough\\?exam=${examSlug}$`));
+  await expect(page.locator("a.back")).toHaveAttribute("href", `/courses/${courseId}/exam${examQuery}`);
   await expect(page.getByRole("heading", { level: 1, name: "Step-by-step walkthrough" })).toBeVisible();
 });
 
@@ -164,6 +169,11 @@ test("opened from the student's own mock exam, the back link leads to that exam;
   }
   await page.goto(walkthroughUrl(ids.stored));
   await expect(back()).toHaveText("← Back to the Upcomer Exam");
+  await expect(back()).toHaveAttribute("href", `/courses/${courseId}/exam`);
+  // Opened from the Upcomer Exam of the chosen exam (?exam=final), the back link returns to that exam.
+  await page.goto(`${walkthroughUrl(ids.stored)}${examQuery}`);
+  await expect(back()).toHaveText("← Back to the Upcomer Exam");
+  await expect(back()).toHaveAttribute("href", `/courses/${courseId}/exam${examQuery}`);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

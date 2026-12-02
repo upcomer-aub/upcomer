@@ -224,6 +224,12 @@ describe("markQuestionAction (US-21)", () => {
     expect(await redirectedTo(markQuestionAction(form({ courseId: "course-a", groupId: "group-1", choice: "DONE", position: "4", order: "evil" }))))
       .toBe("/courses/course-a/exam?at=4#question-4");
   });
+  it("comes back to the exam type the mark was made in, and drops a value that isn't one", async () => {
+    expect(await redirectedTo(markQuestionAction(form({ courseId: "course-a", groupId: "group-1", choice: "DONE", position: "2", exam: "final", order: "personal" }))))
+      .toBe("/courses/course-a/exam?exam=final&order=personal&at=2#question-2");
+    expect(await redirectedTo(markQuestionAction(form({ courseId: "course-a", groupId: "group-1", choice: "DONE", position: "2", exam: "x&admin=1" }))))
+      .toBe("/courses/course-a/exam?at=2#question-2");
+  });
   it("returns to the question with the reason when refused, and drops an invalid position", async () => {
     expect(await redirectedTo(markQuestionAction(form({ courseId: "course-a", groupId: "group-1", choice: "MAYBE", position: "2" }))))
       .toBe("/courses/course-a/exam?progress_error=invalid_choice#question-2");

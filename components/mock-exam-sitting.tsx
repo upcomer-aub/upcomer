@@ -2,18 +2,18 @@ import { saveMockExamAction, startMockExamAction } from "@/app/courses/[courseId
 import { MockAnswerBox } from "@/components/mock-answer-box";
 import { MockExamTimer } from "@/components/mock-exam-timer";
 import { MockSubmitButton } from "@/components/mock-submit-button";
-import { QuestionPdfPreview } from "@/components/question-pdf-preview";
 import type { MockExamView } from "@/lib/mock-exams";
 import { timeLimitLabel } from "@/lib/mock-exam-timing";
 import { usesMockAiGrading } from "@/lib/mock-ai-grading";
 import { OUTCOME_LABELS } from "@/lib/mock-marking-rules";
+import { tidyQuestionText } from "@/lib/question-display";
 import styles from "./mock-exam-sitting.module.css";
-import paper from "./question-paper.module.css";
 
 // The sitting flow: every question with a box for the answer. "Save progress" keeps the answers (they are still there after a
 // refresh); "Submit exam" locks them. After submitting the answers are shown read-only.
-// A past-paper question shows how often it appeared and in which papers. A generated practice question (US-44) appeared in
-// no paper (paperCount 0), so it says which paper it is based on instead.
+// A mock exam reads as its own exam: every question is text in the app's own style (tidied for display only, see
+// lib/question-display.ts), never a PDF screenshot, with no source paper or "Appeared in" count. Only a generated practice
+// question (US-44, paperCount 0) is labelled as one.
 // A timed exam (US-48) first shows a start page without any question: getMockExam leaves the questions out until Start is
 // pressed, so they are not in this markup at all. Once started, the countdown sits above the questions; the form itself
 // stays a plain form, and the server enforces the deadline with or without JavaScript.
@@ -38,10 +38,8 @@ export function MockExamSitting({ exam }: { exam: MockExamView }) {
       : <p className="muted" data-answered>{answered} of {exam.questions.length} {exam.questions.length === 1 ? "answer" : "answers"} saved.</p>}
     <ol className="list question-list">{exam.questions.map(question => <li className={`card ${styles.question}`} key={question.id} data-kind={question.paperCount === 0 ? "generated" : "past-paper"}>
       <span className="eyebrow">Question {question.position}{question.topic ? ` · ${question.topic}` : ""}</span>
-      {question.sourcePreview ? <QuestionPdfPreview preview={question.sourcePreview} text={question.text} /> : <p className={paper.paper}>{question.text}</p>}
-      <p className="muted" data-source>{question.paperCount === 0
-        ? `Generated practice question${question.sourcePapers.length ? `, based on ${question.sourcePapers.join(", ")}` : ""}. It did not appear in a past paper.`
-        : `Appeared in ${question.paperCount} of ${question.totalPapers} ${question.totalPapers === 1 ? "paper" : "papers"}${question.sourcePapers.length ? `: ${question.sourcePapers.join(", ")}` : ""}`}</p>
+      <p className={styles.questionText}>{tidyQuestionText(question.text)}</p>
+      {question.paperCount === 0 && <p className="muted" data-source>Generated practice question</p>}
       {!submitted && question.expectsOption && <p className="muted">Enter the option letter. For unlettered choices, use A for the first choice, B for the second, and so on.</p>}
       <MockAnswerBox id={`answer-${question.id}`} name={`answer_${question.id}`} position={question.position} defaultValue={question.answer ?? ""} readOnly={submitted} />
       {/* US-49: the marking against the answer key, once the exam is marked. */}

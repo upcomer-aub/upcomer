@@ -11,7 +11,7 @@ import { UploadError } from "@/lib/uploads";
 const pdf = Buffer.from("%PDF-1.4\nexample");
 function upload(fields: Record<string, string> = {}, file: File | null = new File([pdf], "final.pdf")) {
   const form = new FormData();
-  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final Exam", ...fields })) form.set(name, value);
+  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final Exam", ...((fields.category ?? "EXAM") === "EXAM" && { examType: "FINAL" }), ...fields })) form.set(name, value);
   if (file) form.set("file", file);
   return new Request("http://localhost/api/admin/uploads", { method: "POST", body: form });
 }
@@ -27,6 +27,21 @@ beforeEach(() => {
 afterEach(() => errors.mockRestore());
 
 describe("admin upload route", () => {
+  it("never saves an exam without its type, and sends back the type detected from the file name for the admin to confirm", async () => {
+    const response = await POST(upload({ examType: "" }, new File([pdf], "EECE350_Final_2024.pdf")));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      reason: "type_required", error: "Choose the exam type: Exam 1, Exam 2, Midterm, or Final.", detected: { type: "FINAL", from: "file_name", clue: "Final" },
+    });
+    expect(saveUpload).not.toHaveBeenCalled();
+    expect(logged()).toEqual([expect.objectContaining({ event: "upload_rejected", reason: "type_required", courseId: "course-a" })]);
+    expect(JSON.stringify(logged())).not.toContain("Final_2024");
+  });
+  it("sends back no detected type when neither the name nor the PDF says which exam it is", async () => {
+    const response = await POST(upload({ examType: "" }, new File([pdf], "scan.pdf")));
+    expect(await response.json()).toMatchObject({ reason: "type_required", detected: null });
+    expect(saveUpload).not.toHaveBeenCalled();
+  });
   it("refuses a visitor or a student with 403 before reading the upload", async () => {
     getAdminUser.mockResolvedValue(null);
     const response = await POST(upload());

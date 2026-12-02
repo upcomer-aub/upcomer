@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // US-45 with US-44: a mock exam can include the student's generated practice questions, read only through
 // getGeneratedPracticeQuestions; and each past-paper question records one source question of its group for US-49.
@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   getConsolidatedExam: vi.fn(), getGeneratedPracticeQuestions: vi.fn(), logError: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ db: mocks.db }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/consolidated-exam", () => ({ getConsolidatedExam: mocks.getConsolidatedExam }));
 vi.mock("@/lib/practice-generation", () => ({ getGeneratedPracticeQuestions: mocks.getGeneratedPracticeQuestions }));
 vi.mock("@/lib/logger", () => ({ logError: mocks.logError, errorCode: () => undefined }));
@@ -231,5 +233,38 @@ describe("createMockExam with generated practice questions", () => {
     mocks.getGeneratedPracticeQuestions.mockClear();
     expect((await getMockExamOptions("course-1")).generated).toBe(0);
     expect(mocks.getGeneratedPracticeQuestions).not.toHaveBeenCalled();
+  });
+
+  describe("for one exam type", () => {
+    // gen-1 is based on a question of the Final's pool (group g1); gen-2 and gen-3 on questions outside it.
+    const typed = () => mocks.getGeneratedPracticeQuestions.mockResolvedValue([
+      { ...stored("gen-1", "EASY"), sourceQuestionId: "q1-p1" }, { ...stored("gen-2", "HARD"), sourceQuestionId: "q-exam-1" }, { ...stored("gen-3", "EASY"), sourceQuestionId: "q-exam-1b" },
+    ]);
+    beforeEach(async () => {
+      const { getExamTypeChoices } = await import("@/lib/exam-type-choice");
+      vi.mocked(getExamTypeChoices).mockResolvedValue([{ type: "FINAL", slug: "final", label: "Final", papers: 2 }]);
+      typed();
+    });
+    afterEach(async () => {
+      const { getExamTypeChoices } = await import("@/lib/exam-type-choice");
+      vi.mocked(getExamTypeChoices).mockResolvedValue([]);
+    });
+
+    it("uses only generated questions based on that type's questions", async () => {
+      expect(await createMockExam("user-1", input({ includeGenerated: true, examType: "FINAL" }))).toMatchObject({ ok: true });
+      expect(rows().filter(row => row.generatedQuestionId).map(row => row.generatedQuestionId)).toEqual(["gen-1"]);
+      expect(rows()).toHaveLength(4);
+    });
+
+    it("takes no generated question when their sources can't be read", async () => {
+      mocks.db.question.findMany.mockRejectedValueOnce(new Error("down"));
+      expect(await createMockExam("user-1", input({ includeGenerated: true, examType: "FINAL" }))).toMatchObject({ ok: true });
+      expect(rows().some(row => row.generatedQuestionId)).toBe(false);
+    });
+
+    it("tells the form only how many generated questions fit that type", async () => {
+      expect((await getMockExamOptions("course-1", "user-1", "FINAL")).generated).toBe(1);
+      expect((await getMockExamOptions("course-1", "user-1")).generated).toBe(3);
+    });
   });
 });

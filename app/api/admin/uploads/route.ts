@@ -3,14 +3,14 @@ import { logError } from "@/lib/logger";
 import { processExamFile } from "@/lib/exam-processing";
 import { processingReason } from "@/lib/exam-processing-reasons";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-rules";
-import { parseUploadForm, saveUpload, UploadError } from "@/lib/uploads";
+import { detectTypeOfRefusedUpload, parseUploadForm, saveUpload, UploadError } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
 // Room for the text fields and multipart boundaries around the file itself.
 const FORM_OVERHEAD_BYTES = 1024 * 1024;
 
-const failure = (reason: string, error: string, status: number) => Response.json({ reason, error }, { status });
+const failure = (reason: string, error: string, status: number, extra: Record<string, unknown> = {}) => Response.json({ reason, error, ...extra }, { status });
 
 export async function POST(request: Request) {
   if (!(await getAdminUser("POST /api/admin/uploads"))) return failure("forbidden", "Only an admin can upload files.", 403);
@@ -43,6 +43,8 @@ export async function POST(request: Request) {
     if (error instanceof UploadError) {
       // Storage and record failures are already logged with their cause by the upload service.
       if (error.status < 500) logError("upload_rejected", { ...context, reason: error.reason });
+      // An exam without its type: the form pre-selects the detected type for the admin to confirm (nothing was saved).
+      if (error.reason === "type_required") return failure(error.reason, error.message, error.status, { detected: await detectTypeOfRefusedUpload(form) });
       return failure(error.reason, error.message, error.status);
     }
     logError("upload_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });

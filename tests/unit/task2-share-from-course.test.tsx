@@ -13,6 +13,8 @@ vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.getCurrentUser, requireUser
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById, getCourseExams: mocks.getCourseExams, getCourseMaterials: mocks.getCourseMaterials }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction: vi.fn() }));
 vi.mock("@/lib/my-courses", () => ({ isInMyCourses: vi.fn().mockResolvedValue(false) }));
+// Exam types: a course whose papers have no exam type has no "Which exam?" choice (its own tests: exam-type-choice.test.ts).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/uploads", async original => ({ ...await original<typeof import("@/lib/uploads")>(), getUploadOptions: mocks.getUploadOptions }));
 vi.mock("@/lib/file-metadata", async original => ({ ...await original<typeof import("@/lib/file-metadata")>(), getTermOptions: mocks.getTermOptions }));
 import CoursePage from "@/app/courses/[courseId]/page";

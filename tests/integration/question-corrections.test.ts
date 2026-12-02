@@ -34,7 +34,7 @@ async function newCourse() {
 // Uploads a typed exam through the real route; the upload extracts, groups, and ranks it.
 async function uploadPaper(courseId: string, title: string, year: number, questions: string[]) {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ category: "EXAM", courseId, title, year: String(year) })) form.set(key, value);
+  for (const [key, value] of Object.entries({ category: "EXAM", courseId, title, year: String(year), examType: "FINAL" })) form.set(key, value);
   form.set("file", new File([Buffer.from(linesPdf([questions]))], `${title}.pdf`, { type: "application/pdf" }));
   const response = await upload(new Request("http://localhost/api/admin/uploads", { method: "POST", body: form }));
   expect(response.status).toBe(201);

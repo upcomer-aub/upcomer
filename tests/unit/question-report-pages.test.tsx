@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(), getCurrentUser: vi.fn(), getReportQueue: vi.fn(), getOpenReportedGroupIds: vi.fn(), getCourseById: vi.fn(), getConsolidatedExam: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireAdmin: mocks.requireAdmin, getCurrentUser: mocks.getCurrentUser, requireUser: vi.fn() }));
 vi.mock("@/lib/question-reports", () => ({ getReportQueue: mocks.getReportQueue, getOpenReportedGroupIds: mocks.getOpenReportedGroupIds }));

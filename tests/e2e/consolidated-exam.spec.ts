@@ -19,12 +19,14 @@ const paper = (course: string, year: number, termId: string, examType: "MIDTERM"
 });
 const SUBNET = "Consider the network below. (6 points)\n(a) Find the subnet mask.\n(b) How many hosts fit?";
 // Five papers: the handshake is in 4 (very likely), the subnet question in 2 (likely), the socket and NAT questions in 1 (rare).
+// All five are Finals, so the course has one exam type, chosen without asking (a course with several types asks which exam
+// first: tests/e2e/exam-types.spec.ts).
 const questions: Array<[number, "MIDTERM" | "FINAL", string, string[]]> = [
-  [2021, "MIDTERM", "term-fall", ["Q1. Explain the TCP three-way handshake.", "What is NAT?"]],
+  [2021, "FINAL", "term-fall", ["Q1. Explain the TCP three-way handshake.", "What is NAT?"]],
   // The handshake twice in one paper still counts as one paper.
   [2022, "FINAL", "term-spring", ["explain the  tcp three-way handshake", "EXPLAIN THE TCP THREE-WAY HANDSHAKE!", `2. ${SUBNET}`]],
   [2023, "FINAL", "term-fall", ["Explain the TCP three-way handshake?"]],
-  [2024, "MIDTERM", "term-spring", ["Explain the TCP three-way handshake.", "consider the network below\n  (a)  find the subnet mask\n(b) how many hosts fit"]],
+  [2024, "FINAL", "term-spring", ["Explain the TCP three-way handshake.", "consider the network below\n  (a)  find the subnet mask\n(b) how many hosts fit"]],
   [2025, "FINAL", "term-fall", ["Define a socket."]],
 ];
 
@@ -76,7 +78,7 @@ test("an admin groups the questions of the test courses", async ({ page }) => {
 test("a student opens the Upcomer Exam: each distinct question once, in ranking order, sub-parts together (US-18)", async ({ page }) => {
   await page.goto(`/courses/${courseId}`);
   await page.getByRole("link", { name: "Open Upcomer Exam" }).click();
-  await expect(page).toHaveURL(new RegExp(`/courses/${courseId}/exam$`));
+  await expect(page).toHaveURL(new RegExp(`/courses/${courseId}/exam\\?exam=final$`));
   await expect(page.getByRole("heading", { name: "Upcomer Exam", level: 1 })).toBeVisible();
   await expect(page.getByText("4 distinct questions from 5 previous exams, the most likely first.")).toBeVisible();
 
@@ -113,10 +115,10 @@ test("each question shows \"Appeared in X of Y papers\" and its source papers on
   await items(page).nth(0).getByText("Show the 4 source papers").click();
   await expect(sources).toBeVisible();
   await expect(sources.getByRole("listitem")).toHaveText([
-    `Exam 2024 ${stamp} 2024 · Spring · Midterm · Professor A`,
+    `Exam 2024 ${stamp} 2024 · Spring · Final · Professor A`,
     `Exam 2023 ${stamp} 2023 · Fall · Final · Professor A`,
     `Exam 2022 ${stamp} 2022 · Spring · Final · Professor A`,
-    `Exam 2021 ${stamp} 2021 · Fall · Midterm · Professor A`,
+    `Exam 2021 ${stamp} 2021 · Fall · Final · Professor A`,
   ]);
   await expect(sources.getByRole("link", { name: `Exam 2024 ${stamp}` })).toHaveAttribute("href", `/files/${courseId}-2024`);
 });

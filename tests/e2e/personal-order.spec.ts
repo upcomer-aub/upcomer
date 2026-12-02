@@ -75,7 +75,7 @@ test("a student with a learning profile gets the exam reordered by their priorit
   await page.goto(exam);
   await expect(shown(page)).toHaveText(frequency);
   await page.getByRole("navigation", { name: "Question order" }).getByRole("link", { name: "Personal order" }).click();
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?order=personal$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&order=personal$`));
   await expect(page.getByRole("heading", { name: /Your order/ })).toBeVisible();
   await expect(shown(page)).toHaveText([routing, handshake, dns]);
   // Each question keeps its number: the routing question is still question 2.
@@ -83,7 +83,7 @@ test("a student with a learning profile gets the exam reordered by their priorit
 
   // Marking a question in personal mode comes back to personal mode.
   await page.locator("#question-2").getByRole("button", { name: "Mark question 2 done" }).click();
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?order=personal&at=2(#question-2)?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&order=personal&at=2(#question-2)?$`));
   await expect(shown(page)).toHaveText([routing, handshake, dns]);
   await expect(page.locator("#question-2")).toContainText("✓ Done");
   await expect(page.getByRole("link", { name: "Continue at question 1" })).toBeVisible();
@@ -94,7 +94,7 @@ test("switching back restores the original frequency order (acceptance test 2)",
   await page.goto(`${exam}?order=personal`);
   await expect(shown(page)).toHaveText([routing, handshake, dns]);
   await page.getByRole("navigation", { name: "Question order" }).getByRole("link", { name: "Frequency order" }).click();
-  await expect(page).toHaveURL(new RegExp(`${exam}$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final$`));
   await expect(shown(page)).toHaveText(frequency);
   await expect(page.getByRole("heading", { name: /Very likely/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Your order/ })).toHaveCount(0);

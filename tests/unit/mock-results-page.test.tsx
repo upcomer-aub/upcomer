@@ -41,6 +41,20 @@ describe("results page", () => {
     expect(html).toContain('data-unmarked="3"');
   });
 
+  it("shows a missed question as its text card, never the PDF screenshot", async () => {
+    const sourcePreview = { questionId: "q-2", fileId: "file-1", regions: [{ page: 1, left: 10, top: 20, right: 300, bottom: 80 }] };
+    const withPreview = buildResultsReport([
+      { id: "2", position: 2, topic: "TCP", text: "Q2 text", outcome: "PARTIAL", matchedPoints: ["a"], missedPoints: ["b"], feedback: null, sourcePreview },
+    ]);
+    mocks.getMockResults.mockResolvedValue({ ok: true, exam: { id: "mock-1", courseId: "course-a", markedAt: new Date() }, report: withPreview });
+    const html = await render();
+    expect(html).toMatch(/data-missed="2"[\s\S]*<p class="[^"]*questionText[^"]*">Q2 text<\/p>/);
+    expect(html).not.toMatch(/class="[^"]*_paper_/);
+    expect(html).not.toContain("data-question-preview");
+    expect(html).not.toContain("/question-previews/");
+    expect(html).not.toContain("<img");
+  });
+
   it("is not found for another student's exam or another course's", async () => {
     mocks.getMockResults.mockResolvedValueOnce({ ok: false, error: "not_found" });
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");

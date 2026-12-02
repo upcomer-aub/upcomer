@@ -109,6 +109,7 @@ type LogEvent =
   | "question_reports_close_failed"
   | "question_previews_filled"
   | "question_previews_fill_failed"
+  | "exam_types_filled"
   | "learning_profile_retrieval_failed"
   | "learning_profile_update_failed"
   | "question_progress_failed"
@@ -313,6 +314,8 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   // Question screenshots: regions filled for questions saved without them. Counts and IDs only.
   question_previews_filled: "info",
   question_previews_fill_failed: "error",
+  // Exam types set on older papers from their file name or first pages (scripts/backfill-exam-types.ts). Counts only.
+  exam_types_filled: "info",
   // Member 3 (Sprint 3): learning profile kept per course (US-33). Topics are never logged.
   learning_profile_retrieval_failed: "error",
   learning_profile_update_failed: "error",

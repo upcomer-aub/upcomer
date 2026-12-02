@@ -14,6 +14,8 @@ vi.mock("@/lib/db", () => ({ db: { userCourse: { deleteMany: mocks.deleteMany, c
 vi.mock("@/lib/logger", () => ({ logError: mocks.logError }));
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// Exam types: a course whose papers have no exam type has no "Which exam?" choice (its own tests: exam-type-choice.test.ts).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 import { removeCourseFromMyCourses } from "@/lib/my-courses";
 import { removeCourseAction } from "@/lib/my-courses-actions";

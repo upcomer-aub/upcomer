@@ -25,7 +25,8 @@ const admin = { id: "admin-a", role: "ADMIN" };
 const pdf = Buffer.from("%PDF-1.4\nexample");
 function post(fields: Record<string, string> = {}) {
   const form = new FormData();
-  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final", ...fields })) form.set(name, value);
+  // An exam needs its type (Exam 1, Exam 2, Midterm or Final).
+  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final", examType: "FINAL", ...fields })) form.set(name, value);
   form.set("file", new File([pdf], "final.pdf"));
   return POST(new Request("http://localhost/api/submissions", { method: "POST", body: form }));
 }

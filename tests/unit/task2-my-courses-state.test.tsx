@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 // the student's My Courses shows that, with a link there; a visitor keeps the button (it asks for a login and comes back).
 const mocks = vi.hoisted(() => ({ getCourseById: vi.fn(), getCurrentUser: vi.fn(), count: vi.fn(), logError: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// Exam types: a course whose papers have no exam type has no "Which exam?" choice (its own tests: exam-type-choice.test.ts).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction: vi.fn(), removeCourseAction: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/db", () => ({ db: { userCourse: { count: mocks.count } } }));

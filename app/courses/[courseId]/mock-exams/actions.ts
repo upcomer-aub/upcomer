@@ -20,6 +20,7 @@ export async function createMockExamAction(_previous: MockExamFormState, formDat
   const values: MockExamFormValues = {
     length: field(formData, "length"), difficulty: field(formData, "difficulty"), topics: formData.getAll("topic").map(String),
     includeGenerated: formData.get("includeGenerated") === "on", timeLimit: field(formData, "timeLimit"),
+    examType: field(formData, "examType"),
   };
   const result = await createMockExam(user.id, { courseId, ...values });
   if (!result.ok) return { status: "error", error: result.error, available: result.available, values };

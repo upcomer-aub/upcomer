@@ -1,6 +1,9 @@
 .question { display: grid; gap: .6rem; overflow-wrap: anywhere; }
 .question p { margin: 0; }
 .question textarea { resize: vertical; }
+/* A mock exam question (sitting and results): the app's font and text colour on the card, line breaks kept, so each
+   option sits on its own line. Not the white paper frame of a question screenshot. */
+.questionText { font-size: 1.05rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.25rem; }
 .actions button { margin-top: 0; }
 .actions p { flex: 1 1 100%; margin: 0; }

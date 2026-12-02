@@ -1,6 +1,7 @@
 import { FileCategory, type ExamType } from "@prisma/client";
 import { db } from "@/lib/db";
-import { EXAM_TYPES, latestYear, MAX_TOPIC_LENGTH, YEAR_MIN, type FileMetadataError, type FileMetadataFieldError, type FileMetadataReferenceError } from "@/lib/file-metadata-rules";
+import { isOfferedExamType, latestYear, MAX_TOPIC_LENGTH, YEAR_MIN, type FileMetadataError, type FileMetadataFieldError, type FileMetadataReferenceError } from "@/lib/file-metadata-rules";
+import { examTypeMissing } from "@/lib/exam-type-backfill";
 import { logError } from "@/lib/logger";
 
 // Parsing, reference checks, and the admin service for file metadata (US-72). The upload service uses the same parsing and checks.
@@ -21,9 +22,11 @@ export function parseFileMetadata(form: Pick<FormData, "get">, category: FileCat
   if (year !== undefined && (!/^\d{4}$/.test(yearText) || year < YEAR_MIN || year > latestYear(now))) return { ok: false, error: "invalid_year" };
   const topic = text(form, "topic");
   if (topic.length > MAX_TOPIC_LENGTH) return { ok: false, error: "topic_too_long" };
+  // An exam paper needs one of the four offered types (Quiz and Other are no longer offered); a material has none.
   const type = text(form, "examType");
   if (type && category !== FileCategory.EXAM) return { ok: false, error: "type_not_allowed" };
-  if (type && !EXAM_TYPES.some(item => item.value === type)) return { ok: false, error: "invalid_type" };
+  if (type && !isOfferedExamType(type)) return { ok: false, error: "invalid_type" };
+  if (!type && category === FileCategory.EXAM) return { ok: false, error: "type_required" };
   return {
     ok: true,
     metadata: {
@@ -60,8 +63,9 @@ async function read<T>(context: Record<string, string | undefined>, query: () =>
   }
 }
 
-export const getAdminFiles = (courseId?: string) => read({ entity: "files", courseId }, () => db.courseFile.findMany({
-  where: courseId ? { courseId } : {},
+// `typeMissing`: only the exam papers that still need one of the four exam types (none, or Quiz or Other).
+export const getAdminFiles = (courseId?: string, { typeMissing = false }: { typeMissing?: boolean } = {}) => read({ entity: "files", courseId }, () => db.courseFile.findMany({
+  where: { ...(courseId && { courseId }), ...(typeMissing && examTypeMissing) },
   include: { course: { select: { id: true, code: true, name: true } }, professor: true, term: true },
   orderBy: [{ course: { code: "asc" } }, { createdAt: "desc" }],
 }));

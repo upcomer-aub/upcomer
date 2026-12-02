@@ -219,6 +219,18 @@ describe("walkthrough page: the back link (fix list L3)", () => {
     expect(backLink(await page({ mock: "someone-elses" }))).toEqual(["/courses/course-a/exam", "← Back to the Upcomer Exam"]);
   });
 
+  it("goes back to the exam type's Upcomer Exam it was opened from, and ignores an unknown type", async () => {
+    expect(backLink(await page({ exam: "final" }))).toEqual(["/courses/course-a/exam?exam=final", "← Back to the Upcomer Exam"]);
+    expect(backLink(await page({ exam: "Exam-1" }))).toEqual(["/courses/course-a/exam?exam=exam-1", "← Back to the Upcomer Exam"]);
+    for (const exam of ["quiz", "<b>", "final&x=1"]) expect(backLink(await page({ exam }))).toEqual(["/courses/course-a/exam", "← Back to the Upcomer Exam"]);
+  });
+
+  it("keeps the exam type through Generate", async () => {
+    mocks.getWalkthroughPage.mockResolvedValue({ question, walkthrough: null });
+    expect(await page({ exam: "final" })).toContain('<input type="hidden" name="exam" value="final"/>');
+    expect(await page({ exam: "quiz" })).not.toContain('name="exam"');
+  });
+
   it("keeps the mock exam through Generate, only when it is the student's own", async () => {
     mocks.getWalkthroughPage.mockResolvedValue({ question, walkthrough: null });
     expect(await page({ mock: "m-1" })).toContain('<input type="hidden" name="mock" value="m-1"/>');

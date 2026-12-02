@@ -380,6 +380,10 @@ describe("generateWalkthroughAction (US-51)", () => {
     ai.chatCompletion.mockResolvedValue({ ok: false, error: "truncated" });
     expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", mock: "m&x=<1>" })).toBe("/courses/course-1/questions/q-1/walkthrough?error=invalid_output&mock=m%26x%3D%3C1%3E");
   });
+  it("keeps the exam type of the Upcomer Exam it was opened from, only a known one", async () => {
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", exam: "final" })).toBe("/courses/course-1/questions/q-1/walkthrough?exam=final");
+    expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", exam: "quiz" })).toBe("/courses/course-1/questions/q-1/walkthrough");
+  });
   it("adds nothing without a mock exam", async () => {
     expect(await redirectedTo({ courseId: "course-1", questionId: "q-1" })).toBe("/courses/course-1/questions/q-1/walkthrough");
     expect(await redirectedTo({ courseId: "course-1", questionId: "q-1", mock: "" })).toBe("/courses/course-1/questions/q-1/walkthrough");

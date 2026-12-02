@@ -83,6 +83,7 @@ test("the queue lists pending submissions oldest first, including one made throu
   await page.goto("/submit");
   await page.locator('select[name="courseId"]').selectOption(courseId);
   await page.getByLabel("Title").fill(submittedTitle);
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles("public/uploads/eece350-final-2025.pdf");
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page).toHaveURL(/\/my-submissions\?submitted=1$/);

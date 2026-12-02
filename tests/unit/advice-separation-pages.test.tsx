@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   getQuestionBank: vi.fn(), getQuestionBankFilterOptions: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/question-bank", async importOriginal => ({
   ...(await importOriginal<typeof import("@/lib/question-bank")>()),
   getQuestionBank: mocks.getQuestionBank, getQuestionBankFilterOptions: mocks.getQuestionBankFilterOptions,
@@ -103,9 +105,10 @@ describe("course home page (US-42 acceptance test 1)", () => {
     expect(advice).toContain(opinionTag);
     expect(advice).not.toContain(SOURCE_LABELS.statistics.tag);
   });
-  it("keeps the question bank and the Upcomer Exam with the statistics, and advice in its own section only", async () => {
+  it("keeps the Upcomer Exam with the statistics, and advice in its own section only", async () => {
     const { resources, statistics, advice } = await sections();
-    expect(statistics).toContain('href="/courses/course-a/questions"');
+    // The Question Bank card is hidden from the course page; its page still opens by URL.
+    expect(statistics).not.toContain('href="/courses/course-a/questions"');
     expect(statistics).toContain('href="/courses/course-a/exam"');
     expect(statistics).not.toContain("/advice");
     expect(advice).toContain('href="/courses/course-a/advice"');

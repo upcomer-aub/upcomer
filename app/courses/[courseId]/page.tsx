@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourseHeader } from "@/components/course-header";
+import { ExamTypeChoice } from "@/components/exam-type-choice";
 import { Icon, type IconName } from "@/components/icons";
 import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { ShareFileLinks } from "@/components/share-file-links";
 import { SourceLabel } from "@/components/source-label";
 import { getCurrentUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
+import { examQuery, getExamTypeChoices, resolveExamChoice } from "@/lib/exam-type-choice";
 import { isInMyCourses } from "@/lib/my-courses";
 import { addCourseAction, removeCourseAction } from "@/lib/my-courses-actions";
 
@@ -25,14 +27,21 @@ function Feature({ tone, icon, title, level = 3, text, href, action, wide }: {
   </section>;
 }
 
-export default async function CoursePage({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams?: Promise<{ added?: string; removed?: string }> }) {
+export default async function CoursePage({ params, searchParams }: {
+  params: Promise<{ courseId: string }>; searchParams?: Promise<{ added?: string; removed?: string; exam?: string }>;
+}) {
   const { courseId } = await params;
-  const { added, removed } = (await searchParams) ?? {};
+  const { added, removed, exam } = (await searchParams) ?? {};
   const [course, user] = await Promise.all([getCourseById(courseId), getCurrentUser()]);
   if (!course) notFound();
   const base = `/courses/${course.id}`;
   // Task 2 (C6): a course already in My Courses says so, instead of offering an "Add" that would do nothing.
-  const inMyCourses = user ? await isInMyCourses(user.id, course.id) : false;
+  // "Which exam are you studying for?" comes first: the chosen type goes with the Upcomer Exam, Mock Exams and
+  // "Share an exam" links.
+  const [inMyCourses, choices] = await Promise.all([user ? isInMyCourses(user.id, course.id) : false, getExamTypeChoices(course.id)]);
+  const choice = resolveExamChoice(choices, exam);
+  const query = examQuery(choice);
+  const withExam = (path: string) => (query ? `${path}?${query}` : path);
   return <><CourseHeader course={course}>
       {inMyCourses
         ? <><span role="status"><Link className="button button-secondary" href="/my-courses"><span aria-hidden="true">✓</span> In My Courses · Open My Courses</Link></span>
@@ -51,12 +60,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
     </CourseHeader>
     {added && <p className="notice" role="status">{added === "already" ? "Already in My Courses." : "Added to My Courses."} <Link href="/my-courses">Open My Courses</Link></p>}
     {removed && !added && <p className="notice" role="status">Removed {course.code} from My Courses.</p>}
+    {choices.length > 0 && <ExamTypeChoice choices={choices} current={choice.mode === "type" ? choice.choice.type : undefined}
+      invalid={choice.mode === "choose" && choice.invalid} href={item => `${base}?exam=${item.slug}`} />}
 
+    {/* Question practice, weak-topic practice and the Question Bank have no card here: they repeat the Upcomer Exam's
+        questions. Their pages are hidden, not removed: they still open by URL. */}
     <div className="section-head"><h2>Practise</h2><p className="muted">Turn past papers into study sessions.</p></div>
     <div className="feature-grid">
-      <Feature tone="green" icon="pencil" level={2} title="Question practice" text="Record practice outcomes, understand priorities, and generate new study questions." href={`${base}/practice`} action="Practice questions" />
-      <Feature tone="orange" icon="target" level={2} title="Weak-topic practice" text="A set of exam questions with more from the topics you find hard." href={`${base}/practice/weak-topics`} action="Practice your weak topics" />
-      <Feature tone="purple" icon="timer" level={2} title="Mock Exams" text="Generate a practice exam by topic, length, and difficulty." href={`${base}/mock-exams`} action="Generate a Mock Exam" />
+      <Feature tone="purple" icon="timer" level={2} title="Mock Exams" text="Generate a practice exam by topic, length, and difficulty." href={withExam(`${base}/mock-exams`)} action="Generate a Mock Exam" />
     </div>
 
     <div className="section-head"><h2>Course Resources</h2><p className="muted">Original files shared for this course.</p></div>
@@ -64,15 +75,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
       <Feature tone="blue" icon="file" level={2} title="Previous Exams" text="Browse exams from earlier terms." href={`${base}/exams`} action="Browse Previous Exams" />
       <Feature tone="teal" icon="book" level={2} title="Course Materials" text="Find notes, slides, and readings." href={`${base}/materials`} action="Browse Course Materials" />
     </div>
-    {/* Task 2 (C1): share or upload a file for this course without leaving it. */}
-    <ShareFileLinks viewer={user} courseId={course.id} categories={["EXAM", "MATERIAL"]} />
+    {/* Task 2 (C1): share or upload a file for this course without leaving it; an exam carries the exam chosen above. */}
+    <ShareFileLinks viewer={user} courseId={course.id} categories={["EXAM", "MATERIAL"]} examType={choice.mode === "type" ? choice.choice.type : undefined} />
 
     {/* US-42: exam statistics and student advice sit in separate, labelled sections. */}
     <section aria-labelledby="exam-statistics" data-source="statistics">
       <div className="section-stack"><h2 id="exam-statistics">Exam statistics</h2><SourceLabel kind="statistics" /></div>
       <div className="feature-grid">
-        <Feature tone="indigo" icon="layers" title="Question Bank" text="Questions from previous exams, the most frequent first." href={`${base}/questions`} action="Browse Question Bank" />
-        <Feature tone="purple" icon="sparkle" title="Upcomer Exam" text="Every distinct question from previous exams once, the most likely first." href={`${base}/exam`} action="Open Upcomer Exam" />
+        <Feature tone="purple" icon="sparkle" title="Upcomer Exam" text="Every distinct question from previous exams once, the most likely first." href={withExam(`${base}/exam`)} action="Open Upcomer Exam" />
       </div>
     </section>
 

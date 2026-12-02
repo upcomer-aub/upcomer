@@ -1,1 +1,1 @@
-{ "kind": "full", "url": "https://upcomer-perf-perf.up.railway.app", "note": "Step test: 10, 25, 50, 100 and 200 students, 3 minutes each after a 30 s ramp, about 3 s of reading before each request, on commit 6dcc6af." }
+{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "stepup", "note": "Step-up: 300 to 3000 students, 3 minutes measured after each ramp, 3 s ± 1 s before each request; stops at the first step that misses a target." }

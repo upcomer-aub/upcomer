@@ -76,13 +76,16 @@ test("a mark raises the count by one, a second mark from a stale tab does not, a
   await page.goto(advicePage);
   const stale = await context.newPage();
   await stale.goto(advicePage);
+  // A short window, so the page scrolls: the post must stay where it was after the mark.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await post(page, posts[0].title).scrollIntoViewIfNeeded();
+  const before = (await post(page, posts[0].title).boundingBox())!.y;
   await helpfulButton(post(page, posts[0].title), false).click();
   await expect(page.getByRole("status")).toHaveText("Marked as helpful.");
   await expect(post(page, posts[0].title)).toContainText("1 student found this helpful");
   await expect(post(page, posts[0].title)).toContainText("👍 1");
   await expect(helpfulButton(post(page, posts[0].title), true)).toHaveAttribute("aria-pressed", "true");
-  // The page comes back to the same post.
-  await expect(page).toHaveURL(new RegExp(`#advice-${posts[0].id}$`));
+  await expect.poll(async () => Math.abs((await post(page, posts[0].title).boundingBox())!.y - before)).toBeLessThanOrEqual(2);
   // The other tab still shows the button not pressed: sending it again sets the same state and does not count twice.
   await helpfulButton(post(stale, posts[0].title), false).click();
   await expect(post(stale, posts[0].title)).toContainText("1 student found this helpful");
@@ -203,4 +206,20 @@ test("the post with the most marks, from 3, becomes the Top advice: first and hi
   await page.goto(advicePage);
   await expect(shownTitles(page)).toHaveText([posts[0].title, posts[1].title, posts[2].title]);
   await expect(post(page, posts[0].title)).toContainText("Top advice");
+});
+
+test("without JavaScript the toggle still marks and undoes, and the page comes back to the post", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await logIn(page, users.third.email);
+  await page.goto(advicePage);
+  await helpfulButton(post(page, posts[2].title), false).click();
+  await expect(page).toHaveURL(new RegExp(`helpful=marked#advice-${posts[2].id}$`));
+  await expect(page.getByRole("status")).toHaveText("Marked as helpful.");
+  await expect(helpfulButton(post(page, posts[2].title), true)).toBeVisible();
+  await expect(post(page, posts[2].title)).toContainText("👍 1");
+  await helpfulButton(post(page, posts[2].title), true).click();
+  await expect(page).toHaveURL(new RegExp(`helpful=unmarked#advice-${posts[2].id}$`));
+  await expect(post(page, posts[2].title)).toContainText("👍 0");
+  await context.close();
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdviceForm } from "@/components/advice-form";
+import { KeepAdvicePosition } from "@/components/keep-advice-position";
 import { AdviceList } from "@/components/advice-list";
 import { allowAdviceFeedRead, getAdviceOptions, searchAdvice } from "@/lib/advice";
 import { adviceChangeMessage } from "@/lib/advice-changes";
@@ -98,6 +99,8 @@ export default async function AdvicePage({ params, searchParams }: { params: Pro
     {comment === "added" && <p className="notice" role="status">Your reply was posted.</p>}
     {comment === "deleted" && <p className="notice" role="status">The reply was deleted.</p>}
     {commentError && <p className="notice" role="alert">{commentMessage(commentError)}</p>}
+    {/* A new key on every render, so it runs again after each helpful mark. */}
+    <KeepAdvicePosition key={crypto.randomUUID()} />
     <AdviceList items={result.items} topId={result.topId} page={result.page} canReport={Boolean(user)} reported={reportedIds} emptyMessage={filtered ? "No advice matches your search." : "No advice has been published for this course yet. Be the first."}
       helpful={{ courseId, counts, returnTo, loggedIn: Boolean(user) }}
       discussion={{ courseId, threads, returnTo, loggedIn: Boolean(user), openThread: thread }} />

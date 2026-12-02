@@ -15,7 +15,7 @@ export function AdviceList({ items, emptyMessage, topId = null, page = 1, canRep
   items: PublicAdvice[]; emptyMessage: string; topId?: string | null; page?: number; canReport?: boolean; reported?: ReadonlySet<string>; helpful?: HelpfulView; discussion?: DiscussionView;
 }) {
   if (!items.length) return <p className="muted">{emptyMessage}</p>;
-  return <>{items.map(advice => <article key={advice.id} id={`advice-${advice.id}`} className={advice.id === topId ? `card ${styles.top}` : "card"}>
+  return <>{items.map(advice => <article key={advice.id} id={`advice-${advice.id}`} className={`card ${styles.post}${advice.id === topId ? ` ${styles.top}` : ""}`}>
     {advice.id === topId && <p className={styles.badge}>Top advice</p>}
     <SourceLabel kind="opinion" withNote={false} />
     <h3>{advice.title}</h3>

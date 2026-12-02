@@ -66,9 +66,9 @@ describe("advice page: helpful marks and sort (US-40)", () => {
     mocks.searchAdvice.mockResolvedValue({ items: [advice("a3"), advice("a1"), advice("a2", { isMine: true })], total: 3, page: 1, totalPages: 1, topId: "a3" });
     const html = await page();
     expect(html.match(/Top advice/g)).toHaveLength(1);
-    expect(html).toMatch(/<article id="advice-a3" class="card _top_\w+"><p class="_badge_\w+">Top advice<\/p>/);
-    expect(html).toContain('<article id="advice-a1" class="card">');
-    expect(html).toContain('<article id="advice-a2" class="card">');
+    expect(html).toMatch(/<article id="advice-a3" class="card _post_\w+ _top_\w+"><p class="_badge_\w+">Top advice<\/p>/);
+    expect(html).toMatch(/<article id="advice-a1" class="card _post_\w+">/);
+    expect(html).toMatch(/<article id="advice-a2" class="card _post_\w+">/);
   });
   it("reads the counts of the shown advice for the session student", async () => {
     await page();

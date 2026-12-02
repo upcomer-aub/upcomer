@@ -1,3 +1,5 @@
+/* Every post: a jump to #advice-<id> (a helpful mark without JavaScript) stops below the sticky site header. */
+.post { scroll-margin-top: 5.5rem; }
 /* The Top advice card (the most helpful post): a highlighted border and a badge. Theme tokens only, so light and dark
    mode both work. */
 .top { border: 2px solid var(--primary); background: color-mix(in srgb, var(--tint) 55%, var(--surface)); box-shadow: var(--shadow-md); }

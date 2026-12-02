@@ -83,6 +83,8 @@ export async function startSession(userId: string) {
   return expiresAt;
 }
 
+// The cookie goes first, before the database and before the logout action redirects, so the next page is rendered logged
+// out even if deleting the session row fails (fix list T6).
 export async function endSession() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
@@ -95,17 +97,35 @@ export async function endSession() {
   }
 }
 
+// Fix list T6: a cookie whose session is unknown or expired is removed wherever Next.js lets a cookie be written (a server
+// action or a route handler). A page that is only rendering cannot write it, so until then the same stale token is logged
+// once per server process, not on every request. Only token hashes are kept, at most MAX_REPORTED_STALE of them.
+const MAX_REPORTED_STALE = 1000;
+const reportedStale = new Set<string>();
+async function forgetStaleCookie(tokenHash: string) {
+  try {
+    (await cookies()).delete(SESSION_COOKIE);
+  } catch {
+    // Rendering a page: the cookie stays until a server action or route handler runs, or it expires.
+  }
+  if (reportedStale.has(tokenHash)) return false;
+  if (reportedStale.size >= MAX_REPORTED_STALE) reportedStale.clear();
+  reportedStale.add(tokenHash);
+  return true;
+}
+
 export async function getCurrentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
-    const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+    const tokenHash = hashToken(token);
+    const session = await db.session.findUnique({ where: { tokenHash }, include: { user: true } });
     if (!session) {
-      logError("session_validation_failed", { reason: "unknown_token" });
+      if (await forgetStaleCookie(tokenHash)) logError("session_validation_failed", { reason: "unknown_token" });
       return null;
     }
     if (session.expiresAt.getTime() <= Date.now()) {
-      logError("session_validation_failed", { reason: "expired", sessionId: session.id, userId: session.userId });
+      if (await forgetStaleCookie(tokenHash)) logError("session_validation_failed", { reason: "expired", sessionId: session.id, userId: session.userId });
       await db.session.deleteMany({ where: { id: session.id } });
       return null;
     }

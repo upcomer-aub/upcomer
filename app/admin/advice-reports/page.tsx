@@ -37,7 +37,8 @@ export default async function AdviceReportsPage({ searchParams }: {
     {outcome}
     {total > 0 && <p className="muted" role="status">{plural(total, "advice")} with {plural(reportCount, "open report")}.</p>}
     {items.length ? <ol className="list catalog-list" aria-label="Reported advice">{items.map(item => {
-      const label = `advice ${item.advice.id}`;
+      // Screen readers hear which advice a button acts on by its title, never by its database ID (fix list M7).
+      const label = `advice “${item.advice.title}”`;
       return <li className="card" key={item.advice.id}>
         <article aria-label={`Reported advice in ${item.course.code}`}>
           <span className="eyebrow">{item.course.code} · {item.advice.scope.kind === "COURSE" ? SCOPE_LABELS.COURSE : `${SCOPE_LABELS[item.advice.scope.kind]}: ${item.advice.scope.label}`}</span>

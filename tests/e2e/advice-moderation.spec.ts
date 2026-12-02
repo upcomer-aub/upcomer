@@ -103,6 +103,8 @@ test("demo: a student reports advice, the admin removes it, and the feed updates
 test("the admin keeps advice that breaks no rule: its reports are dismissed and it stays in the feed", async ({ page }) => {
   await logIn(page, admin.email);
   await page.goto(queue);
+  // The buttons are announced by the advice's title, not its ID (fix list M7).
+  await expect(queued(page, text.fine).getByRole("button", { name: "Keep advice" })).toHaveAccessibleName(`Keep advice “${text.fine}”`);
   await queued(page, text.fine).getByRole("button", { name: "Keep advice" }).click();
   await expect(page.getByRole("status").filter({ hasText: "The advice was kept, and its reports are dismissed." })).toBeVisible();
   // Other parallel suites may have their own reports; only this advice should leave the queue.

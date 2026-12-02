@@ -1,6 +1,14 @@
 // npm run db:seed-demo            fills the database with demo faculties, courses, professors, files, and students
 // npm run db:seed-demo -- --reset  deletes only demo records (IDs starting with "demo-") and the demo PDFs
 //
+// Demo reset (a dry run unless --yes is given: it prints what it would do and changes nothing):
+//   --env-file <path>     take DATABASE_URL from this file only (.env is then not read), e.g. --env-file .env.railway
+//   --wipe-keep-admins    delete every row of every app table and every non-admin user; ADMIN users, their password
+//                         hashes and sessions stay. One transaction. Stored PDFs and _prisma_migrations are untouched.
+//   --catalog-only        create only the demo faculties, terms, courses, and professors (no files, PDFs or students)
+//   --yes                 apply. With both modes the wipe runs first, then the catalog:
+//   npm run db:seed-demo -- --env-file .env.railway --wipe-keep-admins --catalog-only --yes
+//
 // Separate from prisma/seed.ts, which it never changes. Every record it creates has a "demo-" ID and the data is
 // generated from a fixed seed, so running it again updates the same records instead of adding new ones.
 // Each file is checked with the app's own upload rules before it is saved. It never writes log entries.
@@ -9,12 +17,17 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import type { ExamType, FileCategory } from "@prisma/client";
 import { createRng } from "../tests/reliability/rng";
-import { DEMO_COURSES, DEMO_FACULTIES, FIRST_NAMES, LAST_NAMES, type FacultyCode } from "./demo/catalog";
+import { DEMO_COURSES, DEMO_FACULTIES, FIRST_NAMES, LAST_NAMES, type DemoCourse, type FacultyCode } from "./demo/catalog";
+import { dbHost, loadTargetEnv, parseArgs, uncoveredModels, WIPE_ORDER, type SeedDemoArgs, type WipeModel } from "./demo/reset-tools";
 
+// The target database is settled here, before the app's db module is loaded below.
+let args: SeedDemoArgs;
 try {
-  process.loadEnvFile?.(".env");
-} catch {
-  // No .env file; rely on the environment.
+  args = parseArgs(process.argv.slice(2));
+  loadTargetEnv(args);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
 }
 // The app modules below are loaded after this line, so nothing they do can persist a log entry.
 process.env.LOG_PERSIST = "off";
@@ -91,6 +104,10 @@ const weighted = <T>(items: [T, number][]) => {
 
 // 17 and 40 share no factor, so every professor gets a different last name.
 const professorNames = Array.from({ length: PROFESSOR_COUNT }, (_, index) => `${FIRST_NAMES[index % FIRST_NAMES.length]} ${LAST_NAMES[(index * 17) % LAST_NAMES.length]}`);
+const generatedProfessors = professorNames.map((name, index) => ({ id: `${DEMO}prof-${pad(index + 1)}`, name }));
+// Professors the catalog names for a course (CMPS271); they teach only that course.
+const fixedProfessors = [...new Map(DEMO_COURSES.flatMap(course => course.fixedProfessors ?? []).map(professor => [professor.id, professor])).values()];
+const allProfessors = [...generatedProfessors, ...fixedProfessors];
 
 function studentNames() {
   const names = new Set<string>();
@@ -154,10 +171,21 @@ function materialTitle(topic: string) {
 
 // ---------- Seed ----------
 
-async function seed(a: App) {
-  const { db } = a;
-  if (DEMO_PASSWORD.length < a.PASSWORD_MIN_LENGTH) throw new Error(`DEMO_PASSWORD must be at least ${a.PASSWORD_MIN_LENGTH} characters.`);
+type CatalogCourse = DemoCourse & { id: string };
+const courseId = (course: DemoCourse) => `${DEMO}course-${course.code.toLowerCase()}`;
 
+// Generated professors for every course without fixed ones (the same draws as before CMPS271 was added), then the
+// fixed links. Uses the random sequence, so it is called once per run.
+function catalogLinks(courses: CatalogCourse[]) {
+  const links = assignProfessors(courses.filter(course => !course.fixedProfessors?.length), generatedProfessors.map(professor => professor.id));
+  for (const course of courses) for (const professor of course.fixedProfessors ?? []) links.push({ courseId: course.id, professorId: professor.id });
+  return links;
+}
+
+// Faculties, terms, courses, professors, and who teaches what. Writes only what is missing or different, so running it
+// again changes nothing.
+async function seedCatalog(a: App) {
+  const { db } = a;
   // Faculties: reuse one with the same code (from the normal seed or the admin pages), otherwise create a demo one.
   const facultyIds = new Map<FacultyCode, string>();
   for (const faculty of DEMO_FACULTIES) {
@@ -173,26 +201,71 @@ async function seed(a: App) {
   }
 
   // Courses: a code that already belongs to a non-demo course is left alone.
-  const courses: (typeof DEMO_COURSES[number] & { id: string })[] = [];
+  const courses: CatalogCourse[] = [];
   for (const course of DEMO_COURSES) {
-    const id = `${DEMO}course-${course.code.toLowerCase()}`;
-    const taken = await db.course.findUnique({ where: { code: course.code }, select: { id: true } });
+    const id = courseId(course);
+    const taken = await db.course.findUnique({ where: { code: course.code }, select: { id: true, name: true, facultyId: true } });
     if (taken && taken.id !== id) {
       console.warn(`  Skipping ${course.code}: a non-demo course already uses that code.`);
       continue;
     }
     const data = { code: course.code, name: course.name, facultyId: facultyIds.get(course.faculty)! };
-    await db.course.upsert({ where: { id }, update: data, create: { id, ...data } });
+    const existing = taken ?? await db.course.findUnique({ where: { id }, select: { id: true, name: true, facultyId: true } });
+    if (!existing) await db.course.create({ data: { id, ...data } });
+    else if (!taken || existing.name !== data.name || existing.facultyId !== data.facultyId) await db.course.update({ where: { id }, data });
     courses.push({ ...course, id });
   }
 
   // Professors and who teaches what.
-  const professorIds = professorNames.map((_, index) => `${DEMO}prof-${pad(index + 1)}`);
-  for (const [index, id] of professorIds.entries()) await db.professor.upsert({ where: { id }, update: { name: professorNames[index] }, create: { id, name: professorNames[index] } });
-  const links = assignProfessors(courses, professorIds);
+  for (const { id, name } of allProfessors) {
+    const existing = await db.professor.findUnique({ where: { id }, select: { name: true } });
+    if (!existing) await db.professor.create({ data: { id, name } });
+    else if (existing.name !== name) await db.professor.update({ where: { id }, data: { name } });
+  }
+  const links = catalogLinks(courses);
   // Drop demo-to-demo links that are no longer generated; links involving a real course or professor are never touched.
   await db.courseProfessor.deleteMany({ where: { courseId: demoId, professorId: demoId, NOT: { OR: links.map(link => ({ courseId: link.courseId, professorId: link.professorId })) } } });
   await db.courseProfessor.createMany({ data: links, skipDuplicates: true });
+  return { termIds, courses, links };
+}
+
+// What seedCatalog would write, without writing. afterWipe: counted against the empty database the wipe leaves.
+async function planCatalog(a: App, afterWipe: boolean) {
+  const { db } = a;
+  const faculties = afterWipe ? 0 : await db.faculty.count({ where: { code: { in: DEMO_FACULTIES.map(faculty => faculty.code) } } });
+  const terms = afterWipe ? 0 : await db.term.count({ where: { name: { in: [...TERM_NAMES] } } });
+  const courses: CatalogCourse[] = [];
+  let existingCourses = 0;
+  let skipped = 0;
+  for (const course of DEMO_COURSES) {
+    const id = courseId(course);
+    const taken = afterWipe ? null : await db.course.findUnique({ where: { code: course.code }, select: { id: true } });
+    if (taken && taken.id !== id) {
+      skipped++;
+      continue;
+    }
+    if (taken) existingCourses++;
+    courses.push({ ...course, id });
+  }
+  const professors = afterWipe ? 0 : await db.professor.count({ where: { id: { in: allProfessors.map(professor => professor.id) } } });
+  const links = catalogLinks(courses);
+  const existingLinks = afterWipe ? 0 : await db.courseProfessor.count({ where: { OR: links.map(link => ({ courseId: link.courseId, professorId: link.professorId })) } });
+  const line = (name: string, total: number, existing: number, extra = "") => console.log(`  ${name.padEnd(24)} ${String(total - existing).padStart(4)} to create, ${existing} already there${extra}`);
+  console.log(`\nCatalog${afterWipe ? " (after the wipe)" : ""}: no files, PDFs, students, or questions.`);
+  line("faculties", DEMO_FACULTIES.length, faculties);
+  line("terms", TERM_NAMES.length, terms);
+  line("courses", courses.length, existingCourses, skipped ? `, ${skipped} skipped (code used by a non-demo course)` : "");
+  line("professors", allProfessors.length, professors);
+  line("course-professor links", links.length, existingLinks);
+  for (const course of DEMO_COURSES.filter(item => item.fixedProfessors?.length)) {
+    console.log(`  ${course.code} ${course.name}: taught only by ${course.fixedProfessors!.map(professor => professor.name).join(", ")}`);
+  }
+}
+
+async function seed(a: App) {
+  const { db } = a;
+  if (DEMO_PASSWORD.length < a.PASSWORD_MIN_LENGTH) throw new Error(`DEMO_PASSWORD must be at least ${a.PASSWORD_MIN_LENGTH} characters.`);
+  const { termIds, courses, links } = await seedCatalog(a);
   const teachers = new Map<string, string[]>();
   for (const link of links) teachers.set(link.courseId, [...(teachers.get(link.courseId) ?? []), link.professorId]);
 
@@ -219,7 +292,7 @@ async function seed(a: App) {
   });
 
   await mkdir(demoFolder(), { recursive: true });
-  const professorName = new Map(professorIds.map((id, index) => [id, professorNames[index]]));
+  const professorName = new Map(allProfessors.map(professor => [professor.id, professor.name]));
   for (let start = 0; start < files.length; start += 25) {
     await Promise.all(files.slice(start, start + 25).map(async file => {
       const bytes = demoPdf([
@@ -274,6 +347,52 @@ async function seed(a: App) {
     });
   }
   return students;
+}
+
+// ---------- Wipe, keeping admins ----------
+
+type Table = { count: () => Promise<number>; deleteMany: () => Promise<{ count: number }> };
+const table = (client: object, model: WipeModel) => (client as Record<WipeModel, Table>)[model];
+const notAdmin = { NOT: { role: "ADMIN" as const } };
+type Client = Pick<App["db"], "user" | "session" | "passwordResetToken">;
+
+// Rows that are not kept: every row of the wiped tables, and the non-admin users with their sessions and reset links.
+async function wipeCounts(client: Client) {
+  const counts: [string, number][] = [
+    ["User (non-admin)", await client.user.count({ where: notAdmin })],
+    ["Session (non-admin)", await client.session.count({ where: { user: notAdmin } })],
+    ["PasswordResetToken (non-admin)", await client.passwordResetToken.count({ where: { user: notAdmin } })],
+  ];
+  for (const model of WIPE_ORDER) counts.push([model[0].toUpperCase() + model.slice(1), await table(client, model).count()]);
+  return counts;
+}
+
+async function wipeKeepAdmins(a: App, apply: boolean) {
+  const { db } = a;
+  const unknown = uncoveredModels();
+  if (unknown.length) throw new Error(`Wipe stopped: ${unknown.join(", ")} not in the wipe list (WIPE_ORDER in prisma/demo/reset-tools.ts).`);
+  const admins = await db.user.count({ where: { role: "ADMIN" } });
+  if (!admins) throw new Error("Wipe stopped: there is no ADMIN user, so nobody could log in afterwards.");
+
+  const before = await wipeCounts(db);
+  console.log(`\nWipe${apply ? "" : " (would delete)"}: rows per table`);
+  for (const [name, count] of before) console.log(`  ${name.padEnd(32)} ${count}`);
+  console.log(`  ${"Total".padEnd(32)} ${before.reduce((sum, [, count]) => sum + count, 0)}`);
+  console.log(`Kept: ${admins} admin user(s) with their password hashes and sessions. Stored PDFs and _prisma_migrations are not touched.`);
+  if (!apply) return;
+
+  await db.$transaction(async tx => {
+    // Their sessions, reset links, My Courses, progress, and other personal rows go with them (cascade).
+    await tx.user.deleteMany({ where: notAdmin });
+    for (const model of WIPE_ORDER) await table(tx, model).deleteMany();
+    const left = (await wipeCounts(tx)).filter(([, count]) => count > 0);
+    const adminsAfter = await tx.user.count({ where: { role: "ADMIN" } });
+    // Anything unexpected rolls the whole wipe back.
+    if (left.length || adminsAfter !== admins) {
+      throw new Error(`Wipe rolled back, nothing changed: ${left.map(([name, count]) => `${count} ${name} left`).join(", ") || "all tables empty"}; admins ${admins} -> ${adminsAfter}.`);
+    }
+  }, { maxWait: 30_000, timeout: 300_000 });
+  console.log("Wipe done.");
 }
 
 // ---------- Reset ----------
@@ -338,7 +457,17 @@ async function counts(a: App) {
 async function main() {
   const a = await app();
   try {
-    if (process.argv.includes("--reset")) {
+    if (args.wipeKeepAdmins || args.catalogOnly) {
+      console.log(`Database: ${dbHost(process.env.DATABASE_URL)}`);
+      console.log(args.yes ? "Applying (--yes)." : "DRY RUN: nothing will be changed. Add --yes to apply.");
+      if (args.wipeKeepAdmins) await wipeKeepAdmins(a, args.yes);
+      if (args.catalogOnly && !args.yes) await planCatalog(a, args.wipeKeepAdmins);
+      if (args.catalogOnly && args.yes) {
+        const { courses, links } = await seedCatalog(a);
+        console.log(`\nCatalog done: ${courses.length} courses, ${allProfessors.length} professors, ${links.length} course-professor links.`);
+      }
+      if (!args.yes) console.log("\nDRY RUN: nothing changed.");
+    } else if (args.reset) {
       await reset(a);
     } else {
       console.log("Seeding demo data…");

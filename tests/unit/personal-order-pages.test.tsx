@@ -99,9 +99,12 @@ describe("personal order on the Upcomer Exam (US-28)", () => {
 
 describe("weak-topic practice link on the Upcomer Exam (US-31)", () => {
   const link = '<a href="/courses/course-a/practice/weak-topics">Practice your weak topics</a>';
-  it("links a logged-in student to their practice set, in either order", async () => {
-    expect(await page()).toContain(link);
-    expect(await page({ order: "personal" })).toContain(link);
+  it("the Upcomer Exam no longer links to weak-topic practice (hidden; the route still works)", async () => {
+    expect(await page()).not.toContain(link);
+    expect(await page({ order: "personal" })).not.toContain(link);
+    expect(await page()).not.toContain('href="/courses/course-a/practice"');
+    // The student's other links are still there.
+    expect(await page()).toContain('href="/courses/course-a/topics">See your strongest and weakest topics</a>');
   });
   it("shows no practice link to a visitor", async () => {
     mocks.getCurrentUser.mockResolvedValue(null);

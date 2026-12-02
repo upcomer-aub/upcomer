@@ -65,8 +65,6 @@ export default async function ConsolidatedExamPage({ params, searchParams }: {
         : <>
           <p className="muted">{exam.questions.length} distinct {exam.questions.length === 1 ? "question" : "questions"} from {papers}, {profileApplies ? "in your personal order" : "the most likely first"}. Each question is listed once.</p>
           {done && <OrderSwitch route={route} personal={personal} />}
-          {done && <p><Link href={`/courses/${courseId}/practice`}>Practice questions and update your profile</Link></p>}
-          {done && <p className="muted"><Link href={`/courses/${courseId}/practice/weak-topics`}>Practice your weak topics</Link> with a shorter set of these questions.</p>}
           {done && !noProfile && tagged && <p className="muted">{rateTopics} to change your personal order.</p>}
           {done && <p className="muted"><Link href={`/courses/${courseId}/topics`}>See your strongest and weakest topics</Link></p>}
           {personal && !tagged

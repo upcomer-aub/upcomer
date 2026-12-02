@@ -58,7 +58,8 @@ test("the course page shows exam statistics and advice in separate, labelled sec
   const advice = page.getByRole("region", { name: "Advice from previous students" });
   await expect(statistics).toContainText("Historical exam data");
   await expect(statistics.getByRole("link", { name: "Open Upcomer Exam" })).toBeVisible();
-  await expect(statistics.getByRole("link", { name: "Browse Question Bank" })).toBeVisible();
+  // The Question Bank card is hidden from the course page (its page still opens by URL).
+  await expect(page.getByRole("link", { name: "Browse Question Bank" })).toHaveCount(0);
   await expect(statistics).not.toContainText("Student opinion");
   await expect(advice).toContainText("Student opinion");
   await expect(advice.getByRole("link", { name: "Read Student Advice" })).toBeVisible();

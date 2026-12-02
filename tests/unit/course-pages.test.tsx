@@ -30,7 +30,12 @@ describe("course pages", () => {
     expect(html).toContain("Professor A");
     expect(html).toContain("/courses/course-a/exams");
     expect(html).toContain("/courses/course-a/materials");
-    expect(html).toContain('href="/courses/course-a/practice/weak-topics">Practice your weak topics</a>');
+    expect(html).toContain("/courses/course-a/mock-exams");
+    expect(html).toContain('href="/courses/course-a/exam"');
+    expect(html).toContain("/courses/course-a/advice");
+    // Hidden, not removed: these pages repeat the Upcomer Exam's questions and still open by URL.
+    expect(html).not.toContain("/courses/course-a/practice");
+    expect(html).not.toContain('/courses/course-a/questions"');
   });
   it("handles a missing course", async () => {
     getCourseById.mockResolvedValue(null);

@@ -80,8 +80,11 @@ test("a visitor is sent to log in and comes back to the practice page", async ({
 
 test("a student weak in DNS gets more DNS questions, though TCP is more frequent (acceptance test 1)", async ({ page }) => {
   await logIn(page, students.weak.email);
+  // The course page has no weak-topic practice card any more (hidden, not removed): the page opens by its URL.
   await page.goto(`/courses/${courseId}`);
-  await page.getByRole("link", { name: "Practice your weak topics" }).click();
+  await expect(page.getByRole("heading", { name: "Upcomer Exam" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practice your weak topics" })).toHaveCount(0);
+  await page.goto(practice);
   await expect(page).toHaveURL(new RegExp(`${practice}$`));
   await page.getByLabel("Number of questions").selectOption("5");
   await page.getByRole("button", { name: "Get practice set" }).click();
@@ -116,8 +119,11 @@ test("a set larger than the course has every question once (acceptance test 3)",
 
 test("each question links to the Upcomer Exam to attempt it, and the exam links back", async ({ page }) => {
   await logIn(page, students.weak.email);
+  // The Upcomer Exam no longer links to weak-topic practice (hidden, not removed): the page opens by its URL.
   await page.goto(`/courses/${courseId}/exam`);
-  await page.getByRole("link", { name: "Practice your weak topics" }).click();
+  await expect(page.getByRole("heading", { name: "Upcomer Exam" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practice your weak topics" })).toHaveCount(0);
+  await page.goto(practice);
   await expect(page).toHaveURL(new RegExp(`${practice}$`));
   const first = items(page).first();
   const position = (await first.locator(".eyebrow").textContent())?.match(/Question (\d+)/)?.[1];

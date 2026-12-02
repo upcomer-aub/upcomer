@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { logError } from "@/lib/logger";
 
 // A student marks advice as helpful, or undoes it (US-40), and comes back to the same search, filters, sort, and page with
-// the outcome. The student is always the session's: a user ID in the form is never read.
+// the outcome, scrolled to the same post. The student is always the session's: a user ID in the form is never read.
 export async function setAdviceHelpfulAction(formData: FormData) {
   const courseId = String(formData.get("courseId") ?? "");
   const route = `/courses/${encodeURIComponent(courseId)}/advice`;
@@ -23,5 +23,5 @@ export async function setAdviceHelpfulAction(formData: FormData) {
     if (result.ok) back.set("helpful", result.helpful ? "marked" : "unmarked");
     else back.set("helpful_error", result.error);
   }
-  redirect(`${route}?${back}`);
+  redirect(`${route}?${back}${adviceId ? `#advice-${encodeURIComponent(adviceId.slice(0, 100))}` : ""}`);
 }

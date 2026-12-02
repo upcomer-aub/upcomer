@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PublicAdvice } from "@/lib/advice";
 
-// US-40 on the advice page: the sort control, the helpful count and button (student, author, visitor), the outcome notices,
-// and the action (session user only, comes back to the same view).
+// US-40 on the advice page: the sort control (most helpful first by default), the Top advice badge, the helpful reaction
+// (student, author, visitor), the outcome notices, and the action (session user only, comes back to the same view and post).
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(), requireUser: vi.fn(), getCourseById: vi.fn(), searchAdvice: vi.fn(), getAdviceOptions: vi.fn(),
@@ -43,37 +43,50 @@ beforeEach(() => {
   mocks.getCurrentUser.mockReset().mockResolvedValue({ id: "student-1", role: "STUDENT" });
   mocks.requireUser.mockReset().mockResolvedValue({ id: "student-1", role: "STUDENT" });
   mocks.getCourseById.mockReset().mockResolvedValue(course);
-  mocks.searchAdvice.mockReset().mockResolvedValue({ items: [advice("a1"), advice("a2", { isMine: true }), advice("a3")], total: 3, page: 1, totalPages: 1 });
+  mocks.searchAdvice.mockReset().mockResolvedValue({ items: [advice("a1"), advice("a2", { isMine: true }), advice("a3")], total: 3, page: 1, totalPages: 1, topId: null });
   mocks.getAdviceOptions.mockReset().mockResolvedValue({ exams: [], terms: [], topics: [], questions: [] });
   mocks.getHelpfulCounts.mockReset().mockResolvedValue(new Map([["a1", { count: 2, mine: true }], ["a2", { count: 1, mine: false }], ["a3", { count: 0, mine: false }]]));
   mocks.setAdviceHelpful.mockReset().mockResolvedValue({ ok: true, helpful: true, changed: true });
 });
 
 describe("advice page: helpful marks and sort (US-40)", () => {
-  it("sorts newest first by default and most helpful first when asked, ignoring other values", async () => {
+  it("sorts most helpful first by default (asking for the Top advice) and newest first when asked, ignoring other values", async () => {
     const html = await page();
-    expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "newest" }));
-    expect(html).toContain('<select name="sort" aria-label="Sort advice">');
-    expect(html).toContain('<option value="newest" selected="">Newest first</option>');
+    expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "helpful", withTop: true }));
+    expect(html).toContain('<select name="sort" aria-label="Sort advice"><option value="helpful" selected="">Most helpful first</option><option value="newest">Newest first</option></select>');
+    expect(await page({ sort: "newest" })).toContain('<option value="newest" selected="">Newest first</option>');
+    expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "newest", withTop: true }));
     expect(await page({ sort: "helpful" })).toContain('<option value="helpful" selected="">Most helpful first</option>');
     expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "helpful" }));
     await page({ sort: "votes desc; drop" });
-    expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "newest" }));
+    expect(mocks.searchAdvice).toHaveBeenLastCalledWith("course-a", "student-1", expect.objectContaining({ sort: "helpful" }));
+  });
+  it("highlights only the Top advice with a badge", async () => {
+    expect(await page()).not.toContain("Top advice");
+    mocks.searchAdvice.mockResolvedValue({ items: [advice("a3"), advice("a1"), advice("a2", { isMine: true })], total: 3, page: 1, totalPages: 1, topId: "a3" });
+    const html = await page();
+    expect(html.match(/Top advice/g)).toHaveLength(1);
+    expect(html).toMatch(/<article id="advice-a3" class="card _post_\w+ _top_\w+"><p class="_badge_\w+">Top advice<\/p>/);
+    expect(html).toMatch(/<article id="advice-a1" class="card _post_\w+">/);
+    expect(html).toMatch(/<article id="advice-a2" class="card _post_\w+">/);
   });
   it("reads the counts of the shown advice for the session student", async () => {
     await page();
     expect(mocks.getHelpfulCounts).toHaveBeenCalledWith(["a1", "a2", "a3"], "student-1");
   });
-  it("shows each count, an undo for advice the student marked, a mark button otherwise, and no button on their own advice", async () => {
+  it("shows each count next to a Helpful toggle, pressed for advice the student marked, and no button on their own advice", async () => {
     const html = await page();
-    expect(html).toContain("2 students found this helpful");
-    expect(html).toContain('aria-pressed="true">Undo helpful</button>');
-    expect(html).toContain("0 students found this helpful");
-    expect(html).toContain('aria-pressed="false">Mark as helpful</button>');
-    expect(html).toMatch(/1 student found this helpful<\/span> · <span class="muted">Your advice<\/span>/);
-    expect(html.match(/<button[^>]*>(Undo helpful|Mark as helpful)<\/button>/g)).toHaveLength(2);
-    expect(html).toContain('name="helpful" value="0"');
-    expect(html).toContain('name="helpful" value="1"');
+    // The reaction form of one post, from its hidden fields to its end.
+    const reaction = (id: string) => html.match(new RegExp(`<input type="hidden" name="adviceId" value="${id}"/>.*?</form>`))?.[0] ?? "";
+    // Marked: pressed, the form undoes the mark, and the count is next to it.
+    expect(reaction("a1")).toContain('name="helpful" value="0"');
+    expect(reaction("a1")).toMatch(/<button class="_reaction_\w+" type="submit" aria-pressed="true"><span aria-hidden="true">👍<\/span> Helpful<\/button><span class="_count_\w+" aria-hidden="true">👍 2<\/span><span class="sr-only">2 students found this helpful<\/span><\/form>/);
+    // Not marked: not pressed, and the form marks it.
+    expect(reaction("a3")).toContain('name="helpful" value="1"');
+    expect(reaction("a3")).toMatch(/aria-pressed="false"><span aria-hidden="true">👍<\/span> Helpful<\/button><span class="_count_\w+" aria-hidden="true">👍 0<\/span><span class="sr-only">0 students found this helpful<\/span><\/form>/);
+    // Their own advice: the count, and no button.
+    expect(html).toMatch(/aria-hidden="true">👍 1<\/span><span class="sr-only">1 student found this helpful<\/span> · <span class="muted">Your advice<\/span>/);
+    expect(html.match(/<button[^>]*><span aria-hidden="true">👍<\/span> Helpful<\/button>/g)).toHaveLength(2);
   });
   it("never puts a user ID in the form", async () => {
     expect(await page()).not.toContain("student-1");
@@ -82,15 +95,20 @@ describe("advice page: helpful marks and sort (US-40)", () => {
     mocks.getCurrentUser.mockResolvedValue(null);
     const html = await page({ sort: "helpful", q: "labs" });
     expect(mocks.getHelpfulCounts).toHaveBeenCalledWith(["a1", "a2", "a3"], null);
-    expect(html).toContain("2 students found this helpful");
-    expect(html).not.toContain("Mark as helpful</button>");
-    expect(html).toContain(`href="/login?next=${encodeURIComponent("/courses/course-a/advice?q=labs&sort=helpful&page=1")}"`);
+    expect(html).toContain('aria-hidden="true">👍 2</span><span class="sr-only">2 students found this helpful</span>');
+    expect(html).not.toContain("Helpful</button>");
+    // Most helpful first is the default, so the link back leaves the sort out.
+    expect(html).toContain(`href="/login?next=${encodeURIComponent("/courses/course-a/advice?q=labs&page=1")}"`);
   });
   it("keeps the search, filters, sort, and page in the form and the page links", async () => {
-    mocks.searchAdvice.mockResolvedValue({ items: [advice("a1")], total: 41, page: 2, totalPages: 3 });
-    const html = await page({ q: "labs", topic: "TCP", sort: "helpful", page: "2" });
-    expect(html).toContain('name="returnTo" value="q=labs&amp;topic=TCP&amp;sort=helpful&amp;page=2"');
-    expect(html).toContain('href="/courses/course-a/advice?q=labs&amp;topic=TCP&amp;sort=helpful&amp;page=3"');
+    mocks.searchAdvice.mockResolvedValue({ items: [advice("a1")], total: 41, page: 2, totalPages: 3, topId: null });
+    const html = await page({ q: "labs", topic: "TCP", sort: "newest", page: "2" });
+    expect(html).toContain('name="returnTo" value="q=labs&amp;topic=TCP&amp;sort=newest&amp;page=2"');
+    expect(html).toContain('href="/courses/course-a/advice?q=labs&amp;topic=TCP&amp;sort=newest&amp;page=3"');
+    // The default order is kept by leaving the sort out.
+    const byHelpful = await page({ q: "labs", topic: "TCP", sort: "helpful", page: "2" });
+    expect(byHelpful).toContain('name="returnTo" value="q=labs&amp;topic=TCP&amp;page=2"');
+    expect(byHelpful).toContain('href="/courses/course-a/advice?q=labs&amp;topic=TCP&amp;page=3"');
   });
   it("shows the outcome notices, with a fixed message for any error code", async () => {
     expect(await page({ helpful: "marked" })).toContain("Marked as helpful.");
@@ -111,20 +129,26 @@ describe("setAdviceHelpfulAction (US-40)", () => {
     expect(mocks.requireUser).toHaveBeenCalledWith("/courses/course-a/advice");
     expect(mocks.setAdviceHelpful).not.toHaveBeenCalled();
   });
-  it("marks as the session student, ignoring a user ID in the form, and comes back to the same view", async () => {
-    const result = await act({ courseId: "course-a", adviceId: "a1", helpful: "1", userId: "someone-else", returnTo: "q=labs&sort=helpful&page=2&helpful_error=x" });
+  it("marks as the session student, ignoring a user ID in the form, and comes back to the same view and post", async () => {
+    const result = await act({ courseId: "course-a", adviceId: "a1", helpful: "1", userId: "someone-else", returnTo: "q=labs&sort=newest&page=2&helpful_error=x" });
     expect(mocks.setAdviceHelpful).toHaveBeenCalledWith("student-1", "course-a", "a1", true);
-    expect(result).toBe("NEXT_REDIRECT /courses/course-a/advice?q=labs&sort=helpful&page=2&helpful=marked");
+    expect(result).toBe("NEXT_REDIRECT /courses/course-a/advice?q=labs&sort=newest&page=2&helpful=marked#advice-a1");
+  });
+  it("encodes the post anchor and leaves it out without an advice ID", async () => {
+    mocks.setAdviceHelpful.mockResolvedValueOnce({ ok: false, error: "not_found" });
+    expect(await act({ courseId: "course-a", adviceId: "a b#c", helpful: "1" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=not_found#advice-a%20b%23c");
+    mocks.setAdviceHelpful.mockResolvedValueOnce({ ok: false, error: "not_found" });
+    expect(await act({ courseId: "course-a", helpful: "1" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=not_found");
   });
   it("undoes with 0 and reports refusals by code", async () => {
     mocks.setAdviceHelpful.mockResolvedValueOnce({ ok: true, helpful: false, changed: true });
-    expect(await act({ courseId: "course-a", adviceId: "a1", helpful: "0" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful=unmarked");
+    expect(await act({ courseId: "course-a", adviceId: "a1", helpful: "0" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful=unmarked#advice-a1");
     expect(mocks.setAdviceHelpful).toHaveBeenLastCalledWith("student-1", "course-a", "a1", false);
     mocks.setAdviceHelpful.mockResolvedValueOnce({ ok: false, error: "own_advice" });
-    expect(await act({ courseId: "course-a", adviceId: "a2", helpful: "1" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=own_advice");
+    expect(await act({ courseId: "course-a", adviceId: "a2", helpful: "1" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=own_advice#advice-a2");
   });
   it("refuses a value that is not 1 or 0 without saving", async () => {
-    expect(await act({ courseId: "course-a", adviceId: "a1", helpful: "toggle" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=invalid_value");
+    expect(await act({ courseId: "course-a", adviceId: "a1", helpful: "toggle" })).toBe("NEXT_REDIRECT /courses/course-a/advice?helpful_error=invalid_value#advice-a1");
     expect(mocks.setAdviceHelpful).not.toHaveBeenCalled();
     expect(mocks.logError).toHaveBeenCalledWith("advice_vote_refused", expect.objectContaining({ userId: "student-1", reason: "invalid_value" }));
   });

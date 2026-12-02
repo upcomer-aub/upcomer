@@ -262,6 +262,8 @@ section.card.feature:hover::after { opacity: 1; }
 }
 .form input[type="file"] { padding: .5rem; }
 .form input[type="checkbox"], .checkbox-list input { width: auto; min-height: 0; accent-color: var(--primary); }
+/* A single checkbox with its label on one line (e.g. "Publish anonymously" on the advice form). */
+.form .check-field { display: flex; align-items: center; gap: .55rem; font-weight: 400; }
 input[type="radio"] { accent-color: var(--primary); }
 
 .form { display: grid; gap: 1.1rem; max-width: 28rem; margin: 1.75rem 0; }

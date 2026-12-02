@@ -1,0 +1,13 @@
+/* The helpful reaction under an advice post (US-40): a toggle button and the count, like a social post. Theme tokens
+   only, so light and dark mode both work. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0 .5rem; }
+.reaction {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; border: 2px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--text); padding: .3rem 1rem; font: inherit; font-weight: 700; cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease), transform var(--ease);
+}
+.reaction:hover { border-color: var(--primary); transform: translateY(-1px); }
+.reaction:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Pressed: the student has marked it. */
+.reaction[aria-pressed="true"] { border-color: var(--primary); background: var(--tint); color: var(--brand); }
+.count { font-weight: 700; color: var(--text); }

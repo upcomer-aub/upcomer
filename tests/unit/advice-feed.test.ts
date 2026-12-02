@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The course feed (US-38) on top of searchAdvice: the cross-course guard, the cache and its invalidation, and the read limit.
+// The course feed (US-38) on top of searchAdvice: the cross-course guard, the cache and its invalidation, the read limit,
+// and the Top advice (the most helpful post with 3 or more marks, shown first on page 1).
 
 const db = vi.hoisted(() => ({
   course: { findUnique: vi.fn() },
   courseFile: { findFirst: vi.fn(), findMany: vi.fn() },
   questionGroup: { findFirst: vi.fn() },
-  advice: { create: vi.fn(), count: vi.fn(), findMany: vi.fn() },
+  advice: { create: vi.fn(), count: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
 }));
 const logError = vi.hoisted(() => vi.fn());
 const checkRateLimit = vi.hoisted(() => vi.fn((key: string, limit: number, windowMs: number) => ({ ok: Boolean(key && limit && windowMs), retryAfterSeconds: 0 })));
@@ -145,5 +146,63 @@ describe("allowAdviceFeedRead", () => {
     checkRateLimit.mockReturnValueOnce({ ok: false, retryAfterSeconds: 42 });
     expect(allowAdviceFeedRead("student-1")).toBe(false);
     expect(logError).toHaveBeenCalledWith("advice_feed_rate_limited", { userId: "student-1", retryAfterSeconds: "42" });
+  });
+});
+
+describe("Top advice", () => {
+  const best = (id: string, votes: number) => ({ ...row(id), _count: { votes } });
+
+  it("is only looked up when asked for, so other callers read as before", async () => {
+    const page = await searchAdvice("course-1", null);
+    expect(db.advice.findFirst).not.toHaveBeenCalled();
+    expect(page.topId).toBeNull();
+  });
+
+  it("needs at least 3 helpful marks", async () => {
+    db.advice.findFirst.mockResolvedValue(best("a9", 2));
+    const page = await searchAdvice("course-1", null, { withTop: true });
+    expect(page.topId).toBeNull();
+    expect(page.items.map(item => item.id)).toEqual(["a1"]);
+  });
+
+  it("is the most helpful post matching the same search and filters", async () => {
+    db.advice.findFirst.mockResolvedValue(null);
+    await searchAdvice("course-1", null, { withTop: true, query: "labs", topic: "TCP" });
+    const args = db.advice.findFirst.mock.calls[0][0];
+    expect(args.where).toEqual(db.advice.findMany.mock.calls[0][0].where);
+    expect(args.where).toMatchObject({ ...visibleCourseAdvice("course-1"), topicKey: "tcp" });
+    expect(args.orderBy).toEqual([{ votes: { _count: "desc" } }, { createdAt: "desc" }, { id: "desc" }]);
+  });
+
+  it("comes first on page 1 in newest order, once, and is left out of later pages", async () => {
+    db.advice.findFirst.mockResolvedValue(best("a9", 3));
+    db.advice.findMany.mockResolvedValue([row("a1"), row("a9"), row("a2")]);
+    db.advice.count.mockResolvedValue(3);
+    const first = await searchAdvice("course-1", null, { withTop: true, sort: "newest" });
+    expect(first.topId).toBe("a9");
+    expect(first.items.map(item => item.id)).toEqual(["a9", "a1", "a2"]);
+    // Not on page 1 in newest order: still shown first there.
+    resetAdviceCache();
+    db.advice.findMany.mockResolvedValue([row("a1"), row("a2")]);
+    expect((await searchAdvice("course-1", null, { withTop: true, sort: "newest" })).items.map(item => item.id)).toEqual(["a9", "a1", "a2"]);
+    // A later page that would hold it leaves it out.
+    db.advice.count.mockResolvedValue(45);
+    db.advice.findMany.mockResolvedValue([row("a5"), row("a9"), row("a6")]);
+    const later = await searchAdvice("course-1", null, { withTop: true, sort: "newest", page: 2 });
+    expect(later.page).toBe(2);
+    expect(later.topId).toBe("a9");
+    expect(later.items.map(item => item.id)).toEqual(["a5", "a6"]);
+  });
+
+  it("is first anyway in most helpful order, and pinned from the cache too", async () => {
+    db.advice.findFirst.mockResolvedValue(best("a9", 5));
+    db.advice.findMany.mockResolvedValue([row("a9"), row("a1")]);
+    db.advice.count.mockResolvedValue(2);
+    expect((await searchAdvice("course-1", null, { withTop: true, sort: "helpful" })).items.map(item => item.id)).toEqual(["a9", "a1"]);
+    db.advice.findMany.mockResolvedValue([row("a1"), row("a9")]);
+    await searchAdvice("course-1", null, { withTop: true });
+    const cached = await searchAdvice("course-1", null, { withTop: true });
+    expect(cached.items.map(item => item.id)).toEqual(["a9", "a1"]);
+    expect(db.advice.findMany).toHaveBeenCalledTimes(2);
   });
 });

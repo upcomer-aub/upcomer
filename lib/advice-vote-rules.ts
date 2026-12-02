@@ -4,10 +4,14 @@
 export const HELPFUL = "1";
 export const NOT_HELPFUL = "0";
 
-// The advice feed's orders: newest first (the default, as before US-40) or most helpful first.
-export const ADVICE_SORTS = ["newest", "helpful"] as const;
+// The advice feed's orders: most helpful first (the default; ties: newest) or newest first.
+export const ADVICE_SORTS = ["helpful", "newest"] as const;
 export type AdviceSort = (typeof ADVICE_SORTS)[number];
-export const parseAdviceSort = (value: unknown): AdviceSort => (value === "helpful" ? "helpful" : "newest");
+export const parseAdviceSort = (value: unknown): AdviceSort => (value === "newest" ? "newest" : "helpful");
+
+// "Top advice": the post with the most helpful marks, shown first with a badge, once it has at least this many marks.
+export const TOP_ADVICE_MIN_VOTES = 3;
+export const topAdviceId = (best: { id: string; count: number } | null) => (best && best.count >= TOP_ADVICE_MIN_VOTES ? best.id : null);
 
 export type VoteRefusal = "invalid_value" | "not_found" | "own_advice" | "rate_limited" | "unexpected";
 

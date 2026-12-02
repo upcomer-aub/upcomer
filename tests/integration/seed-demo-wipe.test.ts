@@ -108,7 +108,7 @@ describe.skipIf(!testUrl)("seed-demo wipe and catalog on the test database", () 
 
     const cmps271 = await db.course.findUnique({ where: { code: "CMPS271" }, include: { professors: { include: { professor: true } }, faculty: true } });
     expect(cmps271).toMatchObject({ name: "Principles of Software Engineering", faculty: { code: "FAS" } });
-    expect(cmps271!.professors.map(link => link.professor)).toEqual([expect.objectContaining({ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Nouriddine" })]);
+    expect(cmps271!.professors.map(link => link.professor)).toEqual([expect.objectContaining({ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Noureddine" })]);
     expect(await db.courseProfessor.count({ where: { professorId: "demo-prof-moustafa-nouriddine" } })).toBe(1);
   }, 300_000);
 

@@ -41,7 +41,7 @@ export const DEMO_COURSES: DemoCourse[] = [
   { code: "CMPS211", name: "Discrete Structures", faculty: "FAS", topics: ["Propositional Logic", "Proof Techniques", "Sets and Functions", "Counting", "Graphs"] },
   { code: "CMPS215", name: "Theory of Computation", faculty: "FAS", topics: ["Finite Automata", "Regular Expressions", "Context-Free Grammars", "Turing Machines", "Decidability"] },
   { code: "CMPS256", name: "Advanced Programming and Data Structures", faculty: "FAS", topics: ["Object-Oriented Design", "Linked Lists", "Stacks and Queues", "Binary Search Trees", "Hash Tables"] },
-  { code: "CMPS271", name: "Principles of Software Engineering", faculty: "FAS", topics: ["Agile and Scrum", "Software Testing", "Microservices", "Security", "DevOps"], fixedProfessors: [{ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Nouriddine" }] },
+  { code: "CMPS271", name: "Principles of Software Engineering", faculty: "FAS", topics: ["Agile and Scrum", "Software Testing", "Microservices", "Security", "DevOps"], fixedProfessors: [{ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Noureddine" }] },
   { code: "CMPS272", name: "Operating Systems", faculty: "FAS", topics: ["Processes and Threads", "CPU Scheduling", "Synchronization", "Memory Management", "File Systems"] },
   { code: "CMPS277", name: "Database Systems", faculty: "FAS", topics: ["Relational Model", "SQL Queries", "Normalization", "Indexing", "Transactions"] },
   { code: "MATH101", name: "Calculus and Analytic Geometry I", faculty: "FAS", topics: ["Limits", "Derivatives", "Applications of Derivatives", "Integrals", "Fundamental Theorem of Calculus"] },

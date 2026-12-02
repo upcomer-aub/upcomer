@@ -8,7 +8,7 @@ const desired: DesiredCatalog = {
     { id: "demo-course-eece210", code: "EECE210", name: "Electric Circuits", facultyCode: "ENG" },
     { id: "demo-course-cmps271", code: "CMPS271", name: "Principles of Software Engineering", facultyCode: "FAS" },
   ],
-  professors: [{ id: "demo-prof-01", name: "Rana Haddad" }, { id: "demo-prof-moustafa-nouriddine", name: "Moustafa Nouriddine" }],
+  professors: [{ id: "demo-prof-01", name: "Rana Haddad" }, { id: "demo-prof-moustafa-nouriddine", name: "Moustafa Noureddine" }],
   links: [
     { courseId: "demo-course-eece210", professorId: "demo-prof-01" },
     { courseId: "demo-course-cmps271", professorId: "demo-prof-moustafa-nouriddine" },
@@ -55,12 +55,12 @@ describe("catalog-only plan", () => {
     const plan = planCatalog({
       ...empty,
       courses: [{ id: "real-cmps271", code: "CMPS271" }],
-      professors: [{ id: "real-moustafa-2", name: "MOUSTAFA  NOURIDDINE" }, { id: "real-moustafa", name: "  moustafa nouriddine " }],
+      professors: [{ id: "real-moustafa-2", name: "MOUSTAFA  NOUREDDINE" }, { id: "real-moustafa", name: "  moustafa noureddine " }],
       links: [{ courseId: "real-cmps271", professorId: "real-moustafa" }],
     }, desired);
     expect(plan.professors.add.map(professor => professor.name)).toEqual(["Rana Haddad"]);
     // The first match by ID is reused, so the choice is stable.
-    expect(plan.professors.skip).toEqual([{ key: "Moustafa Nouriddine", existingId: "real-moustafa" }]);
+    expect(plan.professors.skip).toEqual([{ key: "Moustafa Noureddine", existingId: "real-moustafa" }]);
     expect(plan.links.skip).toEqual([{ courseId: "real-cmps271", professorId: "real-moustafa" }]);
     expect(plan.links.add).toEqual([{ courseId: "demo-course-eece210", professorId: "demo-prof-01" }]);
   });

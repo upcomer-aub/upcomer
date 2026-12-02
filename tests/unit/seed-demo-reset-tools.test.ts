@@ -75,7 +75,7 @@ describe("catalog", () => {
     expect(course[0]).toMatchObject({
       name: "Principles of Software Engineering", faculty: "FAS",
       topics: ["Agile and Scrum", "Software Testing", "Microservices", "Security", "DevOps"],
-      fixedProfessors: [{ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Nouriddine" }],
+      fixedProfessors: [{ id: "demo-prof-moustafa-nouriddine", name: "Moustafa Noureddine" }],
     });
     expect(DEMO_COURSES.filter(item => item.fixedProfessors?.length)).toHaveLength(1);
     expect(new Set(DEMO_COURSES.map(item => item.code)).size).toBe(DEMO_COURSES.length);

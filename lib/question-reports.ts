@@ -66,7 +66,7 @@ export async function reportQuestion(userId: string, input: ReportInput): Promis
     logError("question_report_submitted", { reportId: outcome.id, courseId: outcome.courseId, groupId, category: reason, userId });
     return { ok: true, reportId: outcome.id, courseId: outcome.courseId };
   } catch (error) {
-    logError("question_report_failed", { groupId, userId, errorType: errorType(error) });
+    logError("question_report_failed", { groupId, userId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -119,7 +119,7 @@ export const getReportQueue = (requestedPage = 1) => timed("question_report_queu
     const page = Number.isInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, totalPages) : 1;
     return { items: all.slice((page - 1) * REPORT_QUEUE_PAGE_SIZE, page * REPORT_QUEUE_PAGE_SIZE), total: all.length, reportCount: rows.length, page, totalPages };
   } catch (error) {
-    logError("question_report_retrieval_failed", { errorType: errorType(error) });
+    logError("question_report_retrieval_failed", { errorType: errorType(error) }, error);
     throw error;
   }
 });
@@ -134,7 +134,7 @@ export async function getOpenReportedGroupIds(userId: string, courseId: string):
     });
     return new Set(rows.flatMap(row => (row.groupId ? [row.groupId] : [])));
   } catch (error) {
-    logError("question_report_retrieval_failed", { courseId, userId, errorType: errorType(error) });
+    logError("question_report_retrieval_failed", { courseId, userId, errorType: errorType(error) }, error);
     return new Set();
   }
 }
@@ -178,7 +178,7 @@ export async function closeReportGroup(adminId: string, input: { decision: strin
     });
     return { ok: true, decision: decision as CloseDecision, closed };
   } catch (error) {
-    logError("question_reports_close_failed", { adminId, groupId: groupId || undefined, status, errorType: errorType(error) });
+    logError("question_reports_close_failed", { adminId, groupId: groupId || undefined, status, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

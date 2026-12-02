@@ -59,7 +59,7 @@ export async function getMySubmissions(userId: string) {
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     });
   } catch (error) {
-    logError("submission_retrieval_failed", { entity: "my_submissions", userId, errorType: errorType(error) });
+    logError("submission_retrieval_failed", { entity: "my_submissions", userId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -77,7 +77,7 @@ export async function listPendingSubmissions(range?: { skip: number; take: numbe
       ...range,
     });
   } catch (error) {
-    logError("submission_retrieval_failed", { entity: "pending_submissions", errorType: errorType(error) });
+    logError("submission_retrieval_failed", { entity: "pending_submissions", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -89,7 +89,7 @@ export async function countPendingSubmissions() {
   try {
     return await db.courseFile.count({ where: { status: FileStatus.PENDING } });
   } catch (error) {
-    logError("submission_retrieval_failed", { entity: "pending_count", errorType: errorType(error) });
+    logError("submission_retrieval_failed", { entity: "pending_count", errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -106,7 +106,7 @@ async function review(fileId: string, operation: "publish" | "reject", data: { s
     if (operation === "publish" && file.category === FileCategory.EXAM) await processExamFile(file.id);
     return { ok: true, id: file.id, courseId: file.courseId };
   } catch (error) {
-    logError("submission_review_failed", { fileId, operation, errorType: errorType(error) });
+    logError("submission_review_failed", { fileId, operation, errorType: errorType(error) }, error);
     throw error;
   }
 }

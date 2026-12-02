@@ -81,6 +81,7 @@ async function submit(page: Page, { title, courseId: course = "course-eece350", 
   if (material) await page.getByLabel("Course material").check();
   await page.locator('select[name="courseId"]').selectOption(course);
   await page.getByLabel("Title").fill(title);
+  if (!material) await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles(file);
   await page.getByRole("button", { name: "Submit for review" }).click();
 }
@@ -103,7 +104,7 @@ test("a submitted PDF waits for review and is hidden from other students and vis
   await page.getByLabel("Professor (optional)").selectOption({ label: "Professor A" });
   await page.getByLabel("Year (optional)").fill("2025");
   await page.getByLabel("Term (optional)").selectOption({ label: "Fall" });
-  await page.getByLabel("Type (optional)").selectOption({ label: "Final" });
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("Title").fill(titles.pending);
   await page.getByLabel("File").setInputFiles(fixture);
   await page.getByRole("button", { name: "Submit for review" }).click();
@@ -186,6 +187,7 @@ test("a non-PDF or empty file is refused with a reason (acceptance test 3)", asy
   await page.getByLabel("Year").fill("2024");
   await page.locator('select[name="courseId"]').selectOption("course-eece350");
   await page.getByLabel("Title").fill(titles.refused);
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles(docx);
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.locator("p.notice.error")).toHaveText("Only PDF files can be submitted.");

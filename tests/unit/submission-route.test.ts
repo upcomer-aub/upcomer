@@ -11,7 +11,7 @@ import { UploadError } from "@/lib/uploads";
 const pdf = Buffer.from("%PDF-1.4\nexample");
 function submit(fields: Record<string, string> = {}, file: File | null = new File([pdf], "my-final.pdf"), headers: Record<string, string> = {}) {
   const form = new FormData();
-  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Secret Title", ...fields })) form.set(name, value);
+  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Secret Title", ...((fields.category ?? "EXAM") === "EXAM" && { examType: "FINAL" }), ...fields })) form.set(name, value);
   if (file) form.set("file", file);
   return new Request("http://localhost/api/submissions", { method: "POST", body: form, headers });
 }
@@ -102,6 +102,16 @@ describe("submission route", () => {
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({ ok: false, reason: "submission_failed", message: "The file could not be saved. Please try again." });
     });
+  });
+  it("never saves an exam without its type, and goes back with the detected type to confirm", async () => {
+    expect(location(await POST(submit({ examType: "" }, new File([pdf], "Midterm 2023.pdf")))))
+      .toBe("/submit?error=type_required&courseId=course-a&category=EXAM&examType=MIDTERM&detectedFrom=file_name");
+    expect(location(await POST(submit({ examType: "" }, new File([pdf], "scan.pdf"))))).toBe("/submit?error=type_required&courseId=course-a&category=EXAM");
+    const json = await POST(submit({ examType: "" }, new File([pdf], "exam2.pdf"), asJson));
+    expect(await json.json()).toEqual({
+      ok: false, reason: "type_required", message: "Choose the exam type: Exam 1, Exam 2, Midterm, or Final.", detected: { type: "EXAM_2", from: "file_name", clue: "exam 2" },
+    });
+    expect(saveSubmission).not.toHaveBeenCalled();
   });
   it("never echoes an unknown category back", async () => {
     saveSubmission.mockRejectedValue(new UploadError("invalid_fields", "Choose whether this is an exam or a material."));

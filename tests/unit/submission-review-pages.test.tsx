@@ -5,6 +5,8 @@ const { requireAdmin, getReviewQueue } = vi.hoisted(() => ({ requireAdmin: vi.fn
 vi.mock("@/lib/auth", () => ({ requireAdmin }));
 vi.mock("@/lib/submission-review", () => ({ getReviewQueue }));
 vi.mock("@/lib/submission-review-actions", () => ({ publishSubmissionAction: vi.fn(), rejectSubmissionAction: vi.fn() }));
+// Task 2 (C3): the page also reads each pending exam for a question check; these tests see no check (tested in task2-exam-precheck).
+vi.mock("@/lib/exam-precheck", () => ({ checkPendingExams: vi.fn().mockResolvedValue(new Map()) }));
 import SubmissionQueuePage from "@/app/admin/submissions/page";
 
 const course = { id: "course-eece350", code: "EECE350", name: "Computer Networks" };

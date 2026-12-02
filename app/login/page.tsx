@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <li><span className="icon-wrap" aria-hidden="true"><Icon name="timer" /></span>Timed mock exams with results</li>
       </ul>
     </aside>
-    <div className="auth-panel"><h1>Log In</h1><p className="muted">Log in to open My Courses.</p>
+    <div className="auth-panel"><h1>Log In</h1><p className="muted">{next ? "Log in to go back to the page you were on." : "Log in to open My Courses."}</p>
     {registered && <p className="notice" role="status">Account created. Log in to continue.</p>}
     {reset && <p className="notice" role="status">Your password was changed. Log in with your new password.</p>}
     {error && <p className="notice error" role="alert">{messages[error] ?? messages.unexpected}</p>}

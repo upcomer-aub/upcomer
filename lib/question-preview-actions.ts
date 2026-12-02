@@ -18,7 +18,7 @@ export async function refreshQuestionScreenshotsAction(formData: FormData) {
   try {
     counts = await fillMissingSourceRegions({ apply: true, refresh: true, courseId, userId: admin.id });
   } catch (error) {
-    logError("question_previews_fill_failed", { courseId, userId: admin.id, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("question_previews_fill_failed", { courseId, userId: admin.id, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     redirect("/admin/questions?error=screenshots_failed");
   }
   redirect(`/admin/questions?${new URLSearchParams({

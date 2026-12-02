@@ -81,7 +81,7 @@ export async function getWalkthroughPage(userId: string, courseId: string, quest
     if (!question) return null;
     return { question, walkthrough: await findStored(question) };
   } catch (error) {
-    logError("walkthrough_retrieval_failed", { userId, courseId: short(courseId), questionId: short(questionId), errorType: errorType(error), errorCode: errorCode(error) });
+    logError("walkthrough_retrieval_failed", { userId, courseId: short(courseId), questionId: short(questionId), errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }
@@ -101,7 +101,7 @@ export async function walkthroughLinkFilter(questionIds: string[]): Promise<Read
     });
     return new Set(rows.filter(row => row.textHash === questionTextHash(row.question.text)).map(row => row.questionId));
   } catch (error) {
-    logError("walkthrough_retrieval_failed", { entity: "links", questionCount: String(ids.length), errorType: errorType(error), errorCode: errorCode(error) });
+    logError("walkthrough_retrieval_failed", { entity: "links", questionCount: String(ids.length), errorType: errorType(error), errorCode: errorCode(error) }, error);
     return null;
   }
 }
@@ -114,7 +114,7 @@ export async function findOwnMockExam(userId: string, courseId: string, mockExam
   try {
     return Boolean(await db.mockExam.findFirst({ where: { id: mockExamId, userId, courseId }, select: { id: true } }));
   } catch (error) {
-    logError("walkthrough_retrieval_failed", { entity: "mock_exam", userId, courseId: short(courseId), errorType: errorType(error), errorCode: errorCode(error) });
+    logError("walkthrough_retrieval_failed", { entity: "mock_exam", userId, courseId: short(courseId), errorType: errorType(error), errorCode: errorCode(error) }, error);
     return false;
   }
 }
@@ -178,7 +178,7 @@ export async function generateWalkthrough(userId: string, courseId: string, ques
     if (!question) return refuse("not_found");
     if (await findStored(question)) return { ok: true, stored: true };
   } catch (error) {
-    logError("walkthrough_failed", { ...context, step: "read", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("walkthrough_failed", { ...context, step: "read", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
   if (!question.text.trim()) return refuse("not_found");
@@ -199,7 +199,7 @@ export async function generateWalkthrough(userId: string, courseId: string, ques
       .catch((error): CallOutcome => {
         // P2003: the question was deleted while the walkthrough was being made.
         if (errorCode(error) === "P2003") return { ok: false, error: "not_found" };
-        logError("walkthrough_failed", { ...context, step: "store", errorType: errorType(error), errorCode: errorCode(error) });
+        logError("walkthrough_failed", { ...context, step: "store", errorType: errorType(error), errorCode: errorCode(error) }, error);
         return { ok: false, error: "unexpected" };
       })
       .then(outcome => {

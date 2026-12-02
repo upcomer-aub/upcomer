@@ -107,7 +107,7 @@ describe("saving a course", () => {
     const error = databaseDown();
     db.$transaction.mockRejectedValue(error);
     await expect(saveCourse({ ...course, id: "course-1" })).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("catalog_entry_save_failed", { entity: "course", operation: "update", entryId: "course-1", errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("catalog_entry_save_failed", { entity: "course", operation: "update", entryId: "course-1", errorType: "PrismaClientInitializationError" }, expect.any(Error));
     expect(loggedText()).not.toMatch(/EECE351|Signals|secret/);
   });
 });
@@ -182,9 +182,9 @@ describe("reading the catalog", () => {
     const error = databaseDown();
     db.course.findUnique.mockRejectedValue(error);
     await expect(getCourse("course-1")).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("catalog_admin_retrieval_failed", { entity: "course", entryId: "course-1", errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("catalog_admin_retrieval_failed", { entity: "course", entryId: "course-1", errorType: "PrismaClientInitializationError" }, expect.any(Error));
     db.term.findMany.mockRejectedValue(error);
     await expect(getCatalogAdminData()).rejects.toBe(error);
-    expect(logError).toHaveBeenCalledWith("catalog_admin_retrieval_failed", { entity: "catalog", entryId: undefined, errorType: "PrismaClientInitializationError" });
+    expect(logError).toHaveBeenCalledWith("catalog_admin_retrieval_failed", { entity: "catalog", entryId: undefined, errorType: "PrismaClientInitializationError" }, expect.any(Error));
   });
 });

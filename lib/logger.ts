@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 type LogEvent =
   | "advice_publish_refused"
   | "advice_publish_rate_limited"
@@ -52,6 +54,7 @@ type LogEvent =
   | "logout_failed"
   | "unauthorized_access"
   | "my_courses_add_failed"
+  | "my_courses_remove_failed"
   | "my_courses_retrieval_failed"
   | "upload_rejected"
   | "upload_storage_failed"
@@ -108,6 +111,7 @@ type LogEvent =
   | "question_reports_close_failed"
   | "question_previews_filled"
   | "question_previews_fill_failed"
+  | "exam_types_filled"
   | "learning_profile_retrieval_failed"
   | "learning_profile_update_failed"
   | "question_progress_failed"
@@ -227,6 +231,7 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   unauthorized_access: "warn",
   logout_failed: "error",
   my_courses_add_failed: "error",
+  my_courses_remove_failed: "error",
   my_courses_retrieval_failed: "error",
   // Member 2: course discovery
   course_catalog_retrieval_failed: "error",
@@ -313,6 +318,8 @@ export const EVENT_LEVELS: Record<LogEvent, LogLevel> = {
   // Question screenshots: regions filled for questions saved without them. Counts and IDs only.
   question_previews_filled: "info",
   question_previews_fill_failed: "error",
+  // Exam types set on older papers from their file name or first pages (scripts/backfill-exam-types.ts). Counts only.
+  exam_types_filled: "info",
   // Member 3 (Sprint 3): learning profile kept per course (US-33). Topics are never logged.
   learning_profile_retrieval_failed: "error",
   learning_profile_update_failed: "error",
@@ -477,12 +484,44 @@ function persist(line: LogLine) {
     });
 }
 
-export function logError(event: LogEvent, context: LogContext = {}) {
+// The tag every Sentry issue and log of a logError event carries, so the admin Monitoring page can link to one event.
+export const SENTRY_EVENT_TAG = "log_event";
+
+// Sends one line to Sentry, when Sentry is set up (lib/sentry-options.ts; without a DSN this returns at once).
+// Every event becomes a Sentry log at its level, with the sanitised context only. An error-level event also becomes a
+// Sentry issue, grouped by event name (one issue per event, not one per occurrence), with the stack trace when the
+// caller passed the Error. Nothing here waits or throws: the SDK queues and sends in the background.
+function sendToSentry(line: LogLine, error?: unknown) {
+  if (!Sentry.isEnabled()) return;
+  const { event, level } = line;
+  // The sanitised context alone: the line without its own event, level and timestamp fields.
+  const context: Record<string, string> = { ...line };
+  for (const key of ["event", "level", "timestamp"]) delete context[key];
+  Sentry.logger[level](event, { ...context, [SENTRY_EVENT_TAG]: event });
+  if (level !== "error") return;
+  Sentry.withScope(scope => {
+    scope.setLevel("error");
+    scope.setTag(SENTRY_EVENT_TAG, event);
+    scope.setFingerprint([event]);
+    scope.setContext("log", context);
+    if (error instanceof Error) Sentry.captureException(error);
+    else Sentry.captureMessage(event, "error");
+  });
+}
+
+// `error` (optional): the caught Error, so Sentry shows its stack trace. Its message never reaches the console line or
+// the database log, which keep the sanitised context only.
+export function logError(event: LogEvent, context: LogContext = {}, error?: unknown) {
   const line = { event, level: levelOf(event, context), timestamp: new Date().toISOString(), ...sanitizeContext(context) } as LogLine;
   console.error(JSON.stringify(line));
   try {
     persist(line);
   } catch {
     // Persisting must never break the caller.
+  }
+  try {
+    sendToSentry(line, error);
+  } catch {
+    // Monitoring must never break the caller either.
   }
 }

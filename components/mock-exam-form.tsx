@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { createMockExamAction, type MockExamFormState } from "@/app/courses/[courseId]/mock-exams/actions";
 import {
   DIFFICULTY_HELP, DIFFICULTY_LABELS, formLengthBounds, MOCK_EXAM_DIFFICULTIES, MOCK_EXAM_MAX_LENGTH, MOCK_EXAM_MIN_LENGTH,
   mockExamMessage, type MockExamOptions,
 } from "@/lib/mock-exam-rules";
+import type { ExamChoice } from "@/lib/exam-type-choice";
+import { examChoiceLabel } from "@/lib/file-metadata-rules";
 import { MINUTES_PER_QUESTION, MOCK_EXAM_TIME_LIMITS, suggestedTimeLimit, timeLimitLabel } from "@/lib/mock-exam-timing";
 
 // The settings of a mock exam (US-45): topics, length, difficulty, and whether to mix in the student's generated practice
@@ -14,8 +17,14 @@ import { MINUTES_PER_QUESTION, MOCK_EXAM_TIME_LIMITS, suggestedTimeLimit, timeLi
 // again. The typed settings come back in the state after a refusal (the same pattern as the profile form), so the form
 // keeps them. The time limit (US-48) is off unless chosen; the suggestion under it follows the length as it is typed and
 // never selects anything.
-export function MockExamForm({ courseId, options }: { courseId: string; options: MockExamOptions }) {
+// The exam type (Exam 1, Exam 2, Midterm or Final) is the first field when the course's papers have types: the page's
+// address chose it (?exam=final), and changing it reloads the page for that type, so the topic counts follow it. Without
+// JavaScript the chosen type is still sent, and the server checks it.
+export function MockExamForm({ courseId, options, examTypes = [], examType }: {
+  courseId: string; options: MockExamOptions; examTypes?: ExamChoice[]; examType?: ExamChoice["type"];
+}) {
   const [state, formAction, pending] = useActionState(createMockExamAction, { status: "idle" } as MockExamFormState);
+  const router = useRouter();
   const values = state.values;
   const chosen = new Set(values?.topics ?? []);
   // key: a refused attempt re-renders the fields with what was chosen, even after React resets the form.
@@ -30,6 +39,16 @@ export function MockExamForm({ courseId, options }: { courseId: string; options:
   return <form className="card form" action={formAction}>
     <input type="hidden" name="courseId" value={courseId} />
     {state.status === "error" && <p className="notice error" role="alert">{mockExamMessage(state.error ?? "unexpected", state.available)}</p>}
+    {examTypes.length > 0 && <label className="field" key={`exam-type-${attempt}`}><span>Exam</span>
+      <select name="examType" defaultValue={values?.examType ?? examType ?? ""} required onChange={event => {
+        const slug = examTypes.find(item => item.type === event.target.value)?.slug;
+        if (slug) router.push(`/courses/${encodeURIComponent(courseId)}/mock-exams?exam=${slug}`);
+      }}>
+        {!examType && <option value="">Choose the exam</option>}
+        {examTypes.map(item => <option key={item.type} value={item.type}>{examChoiceLabel(item)}</option>)}
+      </select>
+      <span className="muted">The questions come only from previous papers of this exam.</span>
+    </label>}
     {options.topics.length > 0 && <fieldset className="checkbox-list" key={`topics-${attempt}`}>
       <legend>Topics</legend>
       <p className="muted">Leave all unticked to use every topic. More questions come from the topics you rated weaker and the topics that come up most in past papers.</p>

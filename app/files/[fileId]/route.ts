@@ -72,7 +72,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     if (error instanceof FileUnavailableError) {
       return unavailablePage(404, courseIdOf(error));
     }
-    logError("file_open_failed", { fileId, errorType: error instanceof Error ? error.name : "Unknown", errorCode: errorCode(error) });
+    logError("file_open_failed", { fileId, errorType: error instanceof Error ? error.name : "Unknown", errorCode: errorCode(error) }, error);
     return unavailablePage(500, courseIdOf(error));
   }
 }

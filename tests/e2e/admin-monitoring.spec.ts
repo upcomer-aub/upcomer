@@ -48,6 +48,11 @@ test("real errors show up on the monitoring page with an alert", async ({ page, 
   await page.getByRole("link", { name: "Monitoring", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/monitoring$/);
   await expect(page.getByRole("heading", { name: "Monitoring", exact: true })).toBeVisible();
+  // Sentry (step 4) adds links only when SENTRY_ORG_SLUG and SENTRY_PROJECT_ID are set; this suite runs without them.
+  if (!process.env.SENTRY_ORG_SLUG || !process.env.SENTRY_PROJECT_ID) {
+    await expect(page.getByTestId("sentry-links")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Open in Sentry/ })).toHaveCount(0);
+  }
 
   await page.getByLabel("Event").selectOption("physical_file_not_found");
   await page.getByLabel("Time range").selectOption("1h");

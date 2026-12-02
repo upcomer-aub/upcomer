@@ -113,7 +113,7 @@ export async function getPersonalOrder(userId: string, courseId: string, questio
   const [profile, papers] = await Promise.all([
     getLearningProfile(userId, courseId),
     db.courseFile.findMany({ where: { id: { in: paperIds }, courseId, ...PUBLISHED_FILES }, select: { id: true, topic: true } }).catch(error => {
-      logError("learning_profile_retrieval_failed", { userId, courseId, source: "personal_order", errorType: errorType(error) });
+      logError("learning_profile_retrieval_failed", { userId, courseId, source: "personal_order", errorType: errorType(error) }, error);
       throw error;
     }),
   ]);

@@ -35,7 +35,7 @@ async function newCourse() {
 
 async function uploadExam(courseId: string, bytes: Uint8Array, name = "exam.pdf", category = "EXAM") {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ category, courseId, title: `Cross ${name}`, year: "2024" })) form.set(key, value);
+  for (const [key, value] of Object.entries({ category, courseId, title: `Cross ${name}`, year: "2024", ...(category === "EXAM" && { examType: "FINAL" }) })) form.set(key, value);
   form.set("file", new File([Buffer.from(bytes)], name, { type: "application/pdf" }));
   const started = performance.now();
   const response = await upload(new Request("http://localhost/api/admin/uploads", { method: "POST", body: form }));

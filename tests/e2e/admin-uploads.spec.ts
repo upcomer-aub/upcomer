@@ -37,7 +37,7 @@ test("an uploaded exam appears on its course and opens", async ({ page, request 
   await page.getByLabel("Professor (optional)").selectOption({ label: "Professor A" });
   await page.getByLabel("Year (optional)").fill("2025");
   await page.getByLabel("Term (optional)").selectOption({ label: "Fall" });
-  await page.getByLabel("Type (optional)").selectOption({ label: "Final" });
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles(fixture);
   await page.getByRole("button", { name: "Upload exam" }).click();
   await expect(page.getByRole("status")).toContainText(`Uploaded “${title}”`);
@@ -77,6 +77,7 @@ test("invalid and corrupt files are refused with a message", async ({ page }) =>
   const title = titles.rejected;
   await page.goto("/admin/uploads/exams?courseId=course-eece350");
   await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles({ name: "exam.pdf", mimeType: "application/pdf", buffer: Buffer.from("this is not a pdf") });
   await page.getByRole("button", { name: "Upload exam" }).click();
   // Scoped to the upload form: a page-wide getByRole("alert") also matches Next's empty route announcer.

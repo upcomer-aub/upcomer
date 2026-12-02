@@ -52,7 +52,7 @@ export async function setTopicCovered(userId: string, courseId: string, entries:
     logError("topic_covered_saved", { userId, courseId, covered: String(covered), changed: String(changed) });
     return { ok: true, covered, changed };
   } catch (error) {
-    logError("topic_covered_save_failed", { userId, courseId, errorType: errorType(error) });
+    logError("topic_covered_save_failed", { userId, courseId, errorType: errorType(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

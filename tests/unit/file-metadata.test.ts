@@ -9,9 +9,10 @@ import { checkFileMetadata, getAdminFile, getAdminFiles, getTermOptions, parseFi
 import { examTypeLabel, fileMetadataMessage } from "@/lib/file-metadata-rules";
 
 const now = new Date("2026-10-05T00:00:00Z");
+// An exam needs its type, so the default form has one; a test about the type sets it itself.
 const form = (fields: Record<string, string> = {}) => {
   const data = new FormData();
-  for (const [name, value] of Object.entries({ courseId: "course-eece350", ...fields })) data.set(name, value);
+  for (const [name, value] of Object.entries({ courseId: "course-eece350", examType: "FINAL", ...fields })) data.set(name, value);
   return data;
 };
 const full = { courseId: "course-eece330", professorId: "prof-b", termId: "term-fall", year: "2025", topic: "  Hashing  ", examType: "MIDTERM" };
@@ -59,10 +60,18 @@ describe("parsing file metadata", () => {
     expect(parseFileMetadata(form({ topic: "x".repeat(100) }), "EXAM", now)).toMatchObject({ ok: true });
   });
   it("allows a type only on exams and only from the list", () => {
-    for (const examType of ["MIDTERM", "FINAL", "QUIZ", "OTHER"]) expect(parseFileMetadata(form({ examType }), "EXAM", now)).toMatchObject({ ok: true, metadata: { examType } });
+    for (const examType of ["EXAM_1", "EXAM_2", "MIDTERM", "FINAL"]) expect(parseFileMetadata(form({ examType }), "EXAM", now)).toMatchObject({ ok: true, metadata: { examType } });
+    // Quiz and Other stay in the database for older papers but are no longer offered.
+    for (const examType of ["QUIZ", "OTHER"]) expect(parseFileMetadata(form({ examType }), "EXAM", now)).toEqual({ ok: false, error: "invalid_type" });
     expect(parseFileMetadata(form({ examType: "final" }), "EXAM", now)).toEqual({ ok: false, error: "invalid_type" });
     expect(parseFileMetadata(form({ examType: "Session" }), "EXAM", now)).toEqual({ ok: false, error: "invalid_type" });
     expect(parseFileMetadata(form({ examType: "FINAL" }), "MATERIAL", now)).toEqual({ ok: false, error: "type_not_allowed" });
+  });
+  it("requires the exam type of an exam paper, but never of a material", () => {
+    expect(parseFileMetadata(form({ examType: "" }), "EXAM", now)).toEqual({ ok: false, error: "type_required" });
+    expect(parseFileMetadata(form({ examType: "   " }), "EXAM", now)).toEqual({ ok: false, error: "type_required" });
+    expect(parseFileMetadata(form({ examType: "" }), "MATERIAL", now)).toMatchObject({ ok: true, metadata: { examType: undefined } });
+    expect(fileMetadataMessage("type_required")).toBe("Choose the exam type: Exam 1, Exam 2, Midterm, or Final.");
   });
 });
 
@@ -102,7 +111,9 @@ describe("saving file metadata", () => {
     expect(errors).not.toHaveBeenCalled();
   });
   it("clears optional values left blank", async () => {
-    await saveFileMetadata("file-1", form({ courseId: "course-eece330" }), now);
+    // A material, since an exam's type is required.
+    courseFile.findUnique.mockResolvedValue({ category: "MATERIAL" });
+    await saveFileMetadata("file-1", form({ courseId: "course-eece330", examType: "" }), now);
     expect(courseFile.update.mock.calls[0][0].data).toEqual({ courseId: "course-eece330", professorId: null, termId: null, year: null, topic: null, examType: null });
   });
   it("refuses a missing course without writing and logs the reason only", async () => {
@@ -183,5 +194,7 @@ describe("messages and labels", () => {
   it("labels exam types", () => {
     expect(examTypeLabel("MIDTERM")).toBe("Midterm");
     expect(examTypeLabel("OTHER")).toBe("Other");
+    expect(examTypeLabel("EXAM_1")).toBe("Exam 1");
+    expect(examTypeLabel("EXAM_2")).toBe("Exam 2");
   });
 });

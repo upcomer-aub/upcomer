@@ -29,7 +29,7 @@ async function save(entity: CatalogEntity, id: string | undefined, value: string
     // P2002: a concurrent save took the same code or name after the duplicate check. P2025: the entry was not found.
     if (errorCode(error) === "P2002") return reject(entity, entity === "term" ? "duplicate_name" : "duplicate_code", id, value);
     if (errorCode(error) === "P2025") return reject(entity, "not_found", id);
-    logError("catalog_entry_save_failed", { entity, operation: id ? "update" : "create", entryId: id, errorType: errorType(error) });
+    logError("catalog_entry_save_failed", { entity, operation: id ? "update" : "create", entryId: id, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -38,7 +38,7 @@ async function read<T>(entity: CatalogEntity | "catalog", entryId: string | unde
   try {
     return await query();
   } catch (error) {
-    logError("catalog_admin_retrieval_failed", { entity, entryId, errorType: errorType(error) });
+    logError("catalog_admin_retrieval_failed", { entity, entryId, errorType: errorType(error) }, error);
     throw error;
   }
 }

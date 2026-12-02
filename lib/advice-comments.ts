@@ -49,7 +49,7 @@ export async function addAdviceComment(userId: string, courseId: string, adviceI
   } catch (error) {
     // P2003: the advice (or the account) was deleted between the check and the save.
     if (errorCode(error) === "P2003") return refuse("not_found");
-    logError("advice_comment_failed", { ...context, operation: "add", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_comment_failed", { ...context, operation: "add", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -76,7 +76,7 @@ export async function deleteAdviceComment(actor: CommentActor, courseId: string,
     logError("advice_comment_deleted", { ...context, adviceId: comment.adviceId });
     return { ok: true, adviceId: comment.adviceId };
   } catch (error) {
-    logError("advice_comment_failed", { ...context, operation: "delete", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_comment_failed", { ...context, operation: "delete", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -104,7 +104,7 @@ export async function getAdviceComments(courseId: string, adviceIds: string[], v
     }
     return threads;
   } catch (error) {
-    logError("advice_comment_retrieval_failed", { userId: viewer?.id, courseId: short(courseId), errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_comment_retrieval_failed", { userId: viewer?.id, courseId: short(courseId), errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }

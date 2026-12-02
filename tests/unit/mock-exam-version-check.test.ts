@@ -37,7 +37,7 @@ describe("checkAlternativeVersion (fix list L4)", () => {
     await checkAlternativeVersion("student-1", "mock-2");
     const [userId, input, avoid] = fits.mock.calls[0];
     expect(userId).toBe("student-1");
-    expect(input).toEqual({ courseId: "course-a", length: "3", difficulty: "HARD", topics: ["tcp"], includeGenerated: true, timeLimit: "30" });
+    expect(input).toEqual({ courseId: "course-a", length: "3", difficulty: "HARD", topics: ["tcp"], includeGenerated: true, timeLimit: "30", examType: "" });
     expect([...avoid.ids].sort()).toEqual(["g1", "gen-1"]);
     expect(avoid.texts.size).toBe(2);
   });
@@ -62,7 +62,7 @@ describe("checkAlternativeVersion (fix list L4)", () => {
   it("can't tell (null) when a read fails, and logs IDs and the error type only", async () => {
     db.mockExamQuestion.findMany.mockRejectedValue(Object.assign(new Error("connection lost Explain the handshake."), { name: "PrismaClientKnownRequestError", code: "P1001" }));
     expect(await checkAlternativeVersion("student-1", "mock-2")).toBeNull();
-    expect(logError).toHaveBeenCalledWith("mock_exam_version_failed", { userId: "student-1", mockExamId: "mock-2", entity: "check", errorType: "PrismaClientKnownRequestError", errorCode: "P1001" });
+    expect(logError).toHaveBeenCalledWith("mock_exam_version_failed", { userId: "student-1", mockExamId: "mock-2", entity: "check", errorType: "PrismaClientKnownRequestError", errorCode: "P1001" }, expect.any(Error));
     expect(JSON.stringify(logError.mock.calls)).not.toContain("handshake");
   });
 });

@@ -62,7 +62,7 @@ async function cleanupStoredFile(storageKey: string, fileId: string) {
     return true;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return true;
-    logError("file_management_cleanup_failed", { fileId, errorType: error instanceof Error ? error.name : "Unknown" });
+    logError("file_management_cleanup_failed", { fileId, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return false;
   }
 }

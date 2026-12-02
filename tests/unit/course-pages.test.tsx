@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { getCourseById, getCourseExams, getCourseMaterials } = vi.hoisted(() => ({
   getCourseById: vi.fn(), getCourseExams: vi.fn(), getCourseMaterials: vi.fn(),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/courses", () => ({ getCourseById, getCourseExams, getCourseMaterials }));
+// Task 2: the page now reads the session to offer each role its own "share a file" action; these tests see a visitor.
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn().mockResolvedValue(null) }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 import CoursePage from "@/app/courses/[courseId]/page";
 import ExamsPage from "@/app/courses/[courseId]/exams/page";
@@ -30,7 +34,12 @@ describe("course pages", () => {
     expect(html).toContain("Professor A");
     expect(html).toContain("/courses/course-a/exams");
     expect(html).toContain("/courses/course-a/materials");
-    expect(html).toContain('href="/courses/course-a/practice/weak-topics">Practice your weak topics</a>');
+    expect(html).toContain("/courses/course-a/mock-exams");
+    expect(html).toContain('href="/courses/course-a/exam"');
+    expect(html).toContain("/courses/course-a/advice");
+    // Hidden, not removed: these pages repeat the Upcomer Exam's questions and still open by URL.
+    expect(html).not.toContain("/courses/course-a/practice");
+    expect(html).not.toContain('/courses/course-a/questions"');
   });
   it("handles a missing course", async () => {
     getCourseById.mockResolvedValue(null);

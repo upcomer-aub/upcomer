@@ -64,7 +64,7 @@ const question = (page: Page, position: number) => page.locator(`#question-${pos
 async function markDone(page: Page, position: number) {
   await question(page, position).getByRole("button", { name: `Mark question ${position} done` }).click();
   // Next.js drops the #question-N of a redirect after a server action; "at" brings the student back to the question.
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?at=${position}(#question-${position})?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&at=${position}(#question-${position})?$`));
   await expect(question(page, position)).toContainText("✓ Done");
   await expect(question(page, position)).toBeInViewport();
 }
@@ -93,7 +93,7 @@ test("returning to the course, the exam opens at the first question not yet done
   await logIn(page, students.a.email);
   await page.goto(`/courses/${courseId}`);
   await page.getByRole("link", { name: /Upcomer Exam/ }).click();
-  await expect(page).toHaveURL(new RegExp(`${exam}$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final$`));
   await expect(page.getByText("5 of 8 questions done.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue at question 6" })).toHaveAttribute("href", "#question-6");
   await expect(question(page, 6)).toBeInViewport();
@@ -103,7 +103,7 @@ test("returning to the course, the exam opens at the first question not yet done
   await markDone(page, 6);
   await question(page, 1).getByRole("button", { name: "Undo done on question 1" }).click();
   // Wait for the undo to land: the click itself scrolls question 1 into view, so being in view alone proves nothing.
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?at=1(#question-1)?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&at=1(#question-1)?$`));
   await expect(question(page, 1).getByRole("button", { name: "Mark question 1 done" })).toBeVisible();
   await expect(question(page, 1)).toBeInViewport();
   await page.goto(exam);

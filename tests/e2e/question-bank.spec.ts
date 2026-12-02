@@ -67,8 +67,10 @@ test("an admin groups the questions, and identical questions differing in spacin
 });
 
 test("a student searches and filters the question bank and the ranking order is kept", async ({ page }) => {
+  // The course page has no Question Bank card any more (hidden, not removed): the page opens by its URL.
   await page.goto(`/courses/${courseId}`);
-  await page.getByRole("link", { name: "Browse Question Bank" }).click();
+  await expect(page.getByRole("link", { name: "Browse Question Bank" })).toHaveCount(0);
+  await page.goto(`/courses/${courseId}/questions`);
   await expect(page).toHaveURL(new RegExp(`/courses/${courseId}/questions$`));
   await expect(page.getByText("Questions from 3 previous exams")).toBeVisible();
   await expect(ranked(page)).toHaveText(["Explain the TCP three-way handshake.", "Define a socket.", "Explain the UDP header.", "What is NAT?"]);

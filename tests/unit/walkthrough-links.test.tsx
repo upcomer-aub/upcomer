@@ -49,6 +49,11 @@ describe("the walkthrough link on an Upcomer Exam card (US-51)", () => {
     expect(html).toContain('<span class="muted">(AI-generated)</span>');
   });
 
+  it("keeps the exam type of the Upcomer Exam it is on, so the walkthrough's back link returns to it", () => {
+    const html = renderToStaticMarkup(<ConsolidatedExamView sections={[{ tier: question().tier, questions: [question()] }]} walkthrough={{ courseId: "course-a", exam: "final" }} />);
+    expect(html).toContain('href="/courses/course-a/questions/q-shown/walkthrough?exam=final"');
+  });
+
   it("encodes the IDs in the address", () => {
     expect(frequency(question({ sourceQuestionId: "q/1?x" }), { courseId: "c 1" })).toContain('href="/courses/c%201/questions/q%2F1%3Fx/walkthrough"');
   });

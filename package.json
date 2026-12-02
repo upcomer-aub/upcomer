@@ -15,6 +15,7 @@
     "load": "tsx tests/load/run.ts",
     "eval:grouping": "tsx eval/run-grouping.ts",
     "backfill:previews": "tsx scripts/backfill-question-previews.ts",
+    "backfill:exam-types": "tsx scripts/backfill-exam-types.ts",
     "availability": "tsx tests/availability/run.ts",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -24,6 +25,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
+    "@sentry/nextjs": "^11.23.0",
     "bcryptjs": "^3.0.3",
     "next": "^15.5.29",
     "pdfjs-dist": "4.10.38",

@@ -47,7 +47,7 @@ export async function setAdviceHelpful(userId: string, courseId: string, adviceI
   } catch (error) {
     // P2003: the advice was deleted between the check and the save.
     if (errorCode(error) === "P2003") return refuse("not_found");
-    logError("advice_vote_failed", { ...context, helpful: String(helpful), errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_vote_failed", { ...context, helpful: String(helpful), errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -71,7 +71,7 @@ export async function getHelpfulCounts(adviceIds: string[], viewerId: string | n
     }
     return counts;
   } catch (error) {
-    logError("advice_vote_retrieval_failed", { userId: viewerId ?? undefined, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_vote_retrieval_failed", { userId: viewerId ?? undefined, errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }

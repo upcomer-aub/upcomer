@@ -35,7 +35,8 @@ export function WalkthroughSteps({ steps, createdAt }: { steps: WalkthroughStep[
 // while. With JavaScript the button is disabled while waiting (WalkthroughSubmitButton); without it, a second click joins the
 // same request on the server (no second AI call, no extra count).
 // `mock`: the student's own mock exam the page was opened from, kept so its back link still leads there (fix list L3).
-export function WalkthroughGenerateForm({ courseId, questionId, retry, mock }: { courseId: string; questionId: string; retry: boolean; mock?: string }) {
+// `exam`: the exam type's slug of the Upcomer Exam it was opened from, kept for the same reason.
+export function WalkthroughGenerateForm({ courseId, questionId, retry, mock, exam }: { courseId: string; questionId: string; retry: boolean; mock?: string; exam?: string }) {
   return <section className={styles.generate} aria-labelledby="generate-heading">
     <h2 id="generate-heading">Walkthrough</h2>
     {!retry && <p>No walkthrough has been made for this question yet.</p>}
@@ -43,6 +44,7 @@ export function WalkthroughGenerateForm({ courseId, questionId, retry, mock }: {
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="questionId" value={questionId} />
       {mock && <input type="hidden" name="mock" value={mock} />}
+      {exam && <input type="hidden" name="exam" value={exam} />}
       <WalkthroughSubmitButton label={retry ? "Try again" : "Generate walkthrough"} describedBy="generate-note" />
       <p className="muted" id="generate-note">Preparing a walkthrough can take up to a minute. Click once and wait: the page reloads by itself when it is ready.</p>
     </form>

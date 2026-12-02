@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   getCourseById: vi.fn(), getConsolidatedExam: vi.fn(), getCurrentUser: vi.fn(), getCourseProgress: vi.fn(), getPersonalOrder: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.getCurrentUser, requireUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
@@ -99,9 +101,12 @@ describe("personal order on the Upcomer Exam (US-28)", () => {
 
 describe("weak-topic practice link on the Upcomer Exam (US-31)", () => {
   const link = '<a href="/courses/course-a/practice/weak-topics">Practice your weak topics</a>';
-  it("links a logged-in student to their practice set, in either order", async () => {
-    expect(await page()).toContain(link);
-    expect(await page({ order: "personal" })).toContain(link);
+  it("the Upcomer Exam no longer links to weak-topic practice (hidden; the route still works)", async () => {
+    expect(await page()).not.toContain(link);
+    expect(await page({ order: "personal" })).not.toContain(link);
+    expect(await page()).not.toContain('href="/courses/course-a/practice"');
+    // The student's other links are still there.
+    expect(await page()).toContain('href="/courses/course-a/topics">See your strongest and weakest topics</a>');
   });
   it("shows no practice link to a visitor", async () => {
     mocks.getCurrentUser.mockResolvedValue(null);

@@ -109,7 +109,7 @@ export async function getPracticeSet(userId: string, courseId: string, size: num
     ]);
     return selectPracticeSet(exam.questions, new Map(papers.map(paper => [paper.id, paper.topic])), profile, size);
   } catch (error) {
-    logError("practice_set_failed", { userId, courseId, size: String(size), errorType: errorType(error) });
+    logError("practice_set_failed", { userId, courseId, size: String(size), errorType: errorType(error) }, error);
     throw error;
   }
 }

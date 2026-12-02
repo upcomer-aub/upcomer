@@ -74,7 +74,7 @@ test("Mark done far down the page says Saving…, then comes back to the same qu
   const saving = card.getByRole("button", { name: "Saving question 12 as done" });
   await expect(saving).toBeDisabled();
   await expect(saving).toHaveText("Saving…");
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?at=12(#question-12)?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&at=12(#question-12)?$`));
   await expect(card).toContainText("✓ Done");
   await expect(card).toBeInViewport();
   await expect(card.getByRole("button", { name: "Undo done on question 12" })).toBeEnabled();
@@ -88,7 +88,7 @@ test("Send report far down the page says Sending…, then shows the outcome in t
   const sending = question(page, 13).getByRole("button", { name: "Sending report on question 13" });
   await expect(sending).toBeDisabled();
   await expect(sending).toHaveText("Sending…");
-  await expect(page).toHaveURL(new RegExp(`${exam}\\?reported=1&at=13(#question-13)?$`));
+  await expect(page).toHaveURL(new RegExp(`${exam}\\?exam=final&reported=1&at=13(#question-13)?$`));
   const card = question(page, 13);
   await expect(card.getByRole("status").filter({ hasText: "Thanks, your report was sent. An admin will check the question." })).toBeVisible();
   await expect(card).toBeInViewport();

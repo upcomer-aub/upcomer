@@ -112,7 +112,7 @@ export async function publishAdvice(userId: string, input: PublishInput): Promis
   } catch (error) {
     // P2003: the exam, session, or question was deleted between the check and the save. P2025/P2003 on the user: no account.
     if (errorCode(error) === "P2003") return refuse("scope_invalid");
-    logError("advice_publish_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_publish_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -305,7 +305,7 @@ export async function getAdviceOptions(courseId: string) {
     const topics = [...new Map(files.flatMap(file => (file.topic && topicKeyOf(file.topic) ? [[topicKeyOf(file.topic), collapseSpaces(file.topic)] as const] : []))).values()].sort((a, b) => a.localeCompare(b));
     return { exams, terms, topics, questions: questions.map(question => ({ id: question.id, rank: question.rank, label: collapseSpaces(question.text).slice(0, QUESTION_LABEL_LENGTH) })) };
   } catch (error) {
-    logError("advice_retrieval_failed", { courseId, entity: "options", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("advice_retrieval_failed", { courseId, entity: "options", errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }

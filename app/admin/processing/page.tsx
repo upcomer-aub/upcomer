@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { retryExamAction } from "@/lib/exam-processing-actions";
 import { canRetryRun, getExamProcessingRuns, processingReason } from "@/lib/exam-processing";
+import { isFileProblem } from "@/lib/exam-processing-reasons";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,12 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
         <p>Status: {run.status === "SUCCEEDED" ? "Completed" : run.status === "RUNNING" && !interrupted ? "Processing" : "Failed"}</p>
         {canRetryRun(run) && <><p>Stage: {run.stage === "EXTRACTION" ? "Text extraction" : "Question grouping"}</p>
           <p role="alert">Reason: {interrupted ? "Processing stopped before a result was recorded." : processingReason(run.reason)}</p>
-          <form action={retryExamAction}><input type="hidden" name="fileId" value={file.id} /><input type="hidden" name="runId" value={run.id} /><button className="button" type="submit">Retry</button></form></>}
+          <form action={retryExamAction}><input type="hidden" name="fileId" value={file.id} /><input type="hidden" name="runId" value={run.id} /><button className="button" type="submit">Retry</button></form>
+          {/* Task 2 (C4): a retry reads the same file again, so a problem in the file itself also offers the fix that works. */}
+          {!interrupted && isFileProblem(run.reason) && <>
+            <p className="muted">Retrying reads the same file again. Replace it with a typed, searchable PDF to fix this.</p>
+            <p className="catalog-links"><Link href={`/admin/files/${encodeURIComponent(file.id)}/manage`} aria-label={`Replace the file of ${file.title}`}>Replace file</Link></p>
+          </>}</>}
       </li>;
     })}</ul> : <p className="card muted">No exams have been processed yet.</p>}
   </>;

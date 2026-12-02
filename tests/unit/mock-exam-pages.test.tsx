@@ -11,9 +11,11 @@ const mocks = vi.hoisted(() => ({
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
   redirect: vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT ${url}`); }),
 }));
-vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect }));
+vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: mocks.redirect, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/auth", () => ({ requireUser: mocks.requireUser, getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 // US-46 (Lea Tass): the exam page also reads the exam's versions; one version here, so these tests are unchanged.
 vi.mock("@/lib/mock-exam-versions", () => ({ getMockExamVersions: vi.fn(async () => ({ current: 1, versions: [] })), checkAlternativeVersion: vi.fn(async () => ({ ok: true })) }));
 
@@ -63,7 +65,7 @@ beforeEach(() => {
 describe("the mock exams page (US-45)", () => {
   it("shows the form with the course's topics, the length and the difficulty", async () => {
     const html = await listPage();
-    expect(mocks.getMockExamOptions).toHaveBeenCalledWith("course-a", "student-1");
+    expect(mocks.getMockExamOptions).toHaveBeenCalledWith("course-a", "student-1", null);
     expect(html).toContain('<form class="card form"');
     expect(html).toContain('<fieldset class="checkbox-list"><legend>Topics</legend>');
     expect(html).toContain('<input type="checkbox" name="topic" value="tcp"/> TCP (5 questions)');
@@ -111,7 +113,7 @@ describe("the mock exams page (US-45)", () => {
   it("shows a visitor what the page is for and a link to log in, and reads no exam", async () => {
     mocks.getCurrentUser.mockResolvedValue(null);
     const html = await listPage();
-    expect(mocks.getMockExamOptions).toHaveBeenCalledWith("course-a", undefined);
+    expect(mocks.getMockExamOptions).toHaveBeenCalledWith("course-a", undefined, null);
     expect(mocks.listMyMockExams).not.toHaveBeenCalled();
     expect(html).not.toContain("<form");
     expect(html).toContain('<a href="/login?next=%2Fcourses%2Fcourse-a%2Fmock-exams">Log in</a> to generate a mock exam.');
@@ -195,11 +197,31 @@ describe("the mock exam sitting page (US-45)", () => {
     expect(html).toContain('<button class="button" type="submit" value="save" name="intent">Save progress</button>');
     expect(html).toContain('<button class="button" type="submit" value="submit" name="intent">Submit exam</button>');
   });
-  it("shows a past-paper question's evidence, and says a generated question appeared in no paper", async () => {
+  it("reads as its own exam: no source papers or counts, and a generated question is only labelled as one", async () => {
     const html = await examPage();
-    expect(html).toMatch(/data-kind="past-paper"[\s\S]*Appeared in 2 of 5 papers: Final \(2024\), Midterm \(2023\)/);
-    expect(html).toMatch(/data-kind="generated"[\s\S]*Generated practice question, based on Final 2025\. It did not appear in a past paper\./);
-    expect(html).not.toContain("Appeared in 0 of");
+    expect(html).toContain('data-kind="past-paper"');
+    expect(html).not.toContain("Appeared in");
+    expect(html).not.toContain("Final (2024)");
+    expect(html).not.toContain("Midterm (2023)");
+    expect(html).not.toContain("Final 2025");
+    expect(html).toMatch(/data-kind="generated"[\s\S]*<p class="muted" data-source="true">Generated practice question<\/p>/);
+    expect(html.match(/data-source="true"/g)).toHaveLength(1);
+  });
+  it("tidies the question text for display only: split capitals, spaces before punctuation, one option per line", async () => {
+    mocks.getMockExam.mockResolvedValue(exam({ questions: [{ ...pastPaper, text: "What are the L oans ? A) one B) two" }, generated] }));
+    expect(await examPage()).toContain(">What are the Loans?\nA) one\nB) two</p>");
+  });
+  it("shows a question as its text card even when it has a PDF screenshot", async () => {
+    const sourcePreview = { questionId: "q-1", fileId: "file-1", regions: [{ page: 2, left: 10, top: 20, right: 300, bottom: 80 }] };
+    mocks.getMockExam.mockResolvedValue(exam({ questions: [{ ...pastPaper, sourcePreview }, generated] }));
+    const html = await examPage();
+    expect(html).toMatch(/<p class="[^"]*questionText[^"]*">Explain the handshake\.\na\) SYN\nb\) ACK<\/p>/);
+    // In the app's own style, not the white paper frame of a screenshot.
+    expect(html).not.toMatch(/class="[^"]*_paper_/);
+    expect(html).not.toContain("data-question-preview");
+    expect(html).not.toContain("/question-previews/");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("Open original PDF");
   });
   it("locks a submitted exam: read-only answers and no buttons", async () => {
     mocks.getMockExam.mockResolvedValue(exam({ status: "SUBMITTED", submittedAt: new Date() }));
@@ -359,7 +381,7 @@ describe("the mock exam actions (US-45)", () => {
     await expect(createMockExamAction(state, form({ courseId: "course-a", length: "6", difficulty: "HARD", topic: ["tcp", "dns"], includeGenerated: "on", userId: "student-2" })))
       .rejects.toThrow("NEXT_REDIRECT /courses/course-a/mock-exams/mock-1");
     expect(mocks.requireUser).toHaveBeenCalledWith("/courses/course-a/mock-exams");
-    expect(mocks.createMockExam).toHaveBeenCalledWith("student-1", { courseId: "course-a", length: "6", difficulty: "HARD", topics: ["tcp", "dns"], includeGenerated: true, timeLimit: "" });
+    expect(mocks.createMockExam).toHaveBeenCalledWith("student-1", { courseId: "course-a", length: "6", difficulty: "HARD", topics: ["tcp", "dns"], includeGenerated: true, timeLimit: "", examType: "" });
     expect(mocks.redirect).toHaveBeenCalledWith("/courses/course-a/mock-exams/mock-1");
   });
   it("leaves generated questions out unless the box is ticked", async () => {
@@ -373,7 +395,7 @@ describe("the mock exam actions (US-45)", () => {
   it("gives a refusal back to the form with what was chosen, and creates nothing for a visitor", async () => {
     mocks.createMockExam.mockResolvedValue({ ok: false, error: "not_enough_questions", available: 4 });
     expect(await createMockExamAction(state, form({ courseId: "course-a", length: "9", difficulty: "EASY", topic: "tcp" }))).toEqual({
-      status: "error", error: "not_enough_questions", available: 4, values: { length: "9", difficulty: "EASY", topics: ["tcp"], includeGenerated: false, timeLimit: "" },
+      status: "error", error: "not_enough_questions", available: 4, values: { length: "9", difficulty: "EASY", topics: ["tcp"], includeGenerated: false, timeLimit: "", examType: "" },
     });
     mocks.requireUser.mockRejectedValue(new Error("NEXT_REDIRECT /login"));
     mocks.createMockExam.mockClear();

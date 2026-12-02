@@ -66,7 +66,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ ques
       factory.destroy(canvas);
     }
   } catch (error) {
-    if (!(error instanceof FileUnavailableError)) logError("file_open_failed", { questionId, errorType: error instanceof Error ? error.name : "Unknown" });
+    if (!(error instanceof FileUnavailableError)) logError("file_open_failed", { questionId, errorType: error instanceof Error ? error.name : "Unknown" }, error);
     return unavailable();
   } finally {
     await task?.destroy().catch(() => {});

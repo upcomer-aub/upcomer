@@ -167,11 +167,15 @@ enum FileCategory {
   MATERIAL
 }
 
+// Which exam a paper is. EXAM_1, EXAM_2, MIDTERM and FINAL are offered in the forms; QUIZ and OTHER stay for older papers
+// and are no longer offered (an admin sets one of the four instead, see Admin -> Files "Exam type missing").
 enum ExamType {
   MIDTERM
   FINAL
   QUIZ
   OTHER
+  EXAM_1
+  EXAM_2
 }
 
 // Review state of a file (US-13). Only PUBLISHED files are shown to students or processed; see lib/submissions.ts.
@@ -755,6 +759,9 @@ model MockExam {
   mixBasis    MockExamMix?
   weakTopics  String[]           @default([])
   difficulty  MockExamDifficulty
+  // Which exam the student is studying for: the questions come only from papers of this type. Null on exams made before it,
+  // and on exams of a course whose papers have no type.
+  examType    ExamType?
   // The student asked for their generated practice questions (US-44) to be mixed in. Kept with the other settings (US-46).
   includeGenerated Boolean       @default(false)
   // US-46 (Lea Tass): an alternative version points at the original exam (version 1); every later version points at the

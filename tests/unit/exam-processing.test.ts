@@ -180,7 +180,7 @@ describe("exam processing and retry", () => {
   it("returns a controlled retry failure when the latest run cannot be read", async () => {
     mocks.run.findFirst.mockRejectedValue(new Error("private database connection details"));
     expect(await retryFailedExam("file-a")).toEqual({ ok: false, reason: "unexpected" });
-    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", { fileId: "file-a", retry: "true", reason: "unexpected", errorType: "Error" });
+    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", { fileId: "file-a", retry: "true", reason: "unexpected", errorType: "Error" }, expect.any(Error));
     expect(mocks.run.create).not.toHaveBeenCalled();
     expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
   });
@@ -190,14 +190,14 @@ describe("exam processing and retry", () => {
     mocks.run.update.mockRejectedValue(new Error("private database details"));
     expect(await processExamFile("file-a")).toMatchObject({ ok: false, reason: "no_text" });
     expect(mocks.log).toHaveBeenCalledWith("exam_processing_record_failed", expect.objectContaining({ runId: "run-a", stage: "EXTRACTION", reason: "no_text", errorType: "Error" }));
-    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", expect.objectContaining({ reason: "no_text" }));
+    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", expect.objectContaining({ reason: "no_text" }), expect.any(Error));
     expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
   });
 
   it("logs a processing-list read failure and lets the error page handle it", async () => {
     mocks.file.findMany.mockRejectedValue(new Error("private database details"));
     await expect(getExamProcessingRuns()).rejects.toThrow();
-    expect(mocks.log).toHaveBeenCalledWith("exam_processing_retrieval_failed", { errorType: "Error" });
+    expect(mocks.log).toHaveBeenCalledWith("exam_processing_retrieval_failed", { errorType: "Error" }, expect.any(Error));
   });
 
   it("retains extracted question IDs when retrying only the failed grouping stage", async () => {
@@ -243,7 +243,7 @@ describe("exam processing and retry", () => {
   it("does not throw after an upload when a processing run cannot be created", async () => {
     mocks.run.create.mockRejectedValue(new Error("database unavailable"));
     expect(await processExamFile("file-a")).toEqual({ ok: false, reason: "unexpected" });
-    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", expect.objectContaining({ fileId: "file-a", stage: "EXTRACTION", reason: "unexpected" }));
+    expect(mocks.log).toHaveBeenCalledWith("exam_processing_failed", expect.objectContaining({ fileId: "file-a", stage: "EXTRACTION", reason: "unexpected" }), expect.any(Error));
   });
 
   it("allows retry of an interrupted run, while a recent running attempt stays protected", async () => {

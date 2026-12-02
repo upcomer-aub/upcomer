@@ -46,7 +46,7 @@ export async function createAlternativeMockExam(userId: string, mockExamId: stri
   try {
     const exam = mockExamId ? await db.mockExam.findFirst({
       where: { id: mockExamId, userId },
-      select: { id: true, courseId: true, originalId: true, topicKeys: true, length: true, difficulty: true, includeGenerated: true, timeLimitMinutes: true },
+      select: { id: true, courseId: true, originalId: true, topicKeys: true, length: true, difficulty: true, includeGenerated: true, timeLimitMinutes: true, examType: true },
     }) : null;
     if (!exam) return refuse("not_found");
     const originalId = exam.originalId ?? exam.id;
@@ -54,9 +54,11 @@ export async function createAlternativeMockExam(userId: string, mockExamId: stri
       const used = await db.mockExamQuestion.findMany({ where: { mockExam: familyWhere(userId, originalId) }, select: { groupId: true, generatedQuestionId: true, text: true } });
       const result = await createMockExam(userId, {
         courseId: exam.courseId, length: String(exam.length), difficulty: exam.difficulty, topics: exam.topicKeys, includeGenerated: exam.includeGenerated, timeLimit: exam.timeLimitMinutes == null ? "" : String(exam.timeLimitMinutes),
+        // The original's exam type (none on an exam made before exam types).
+        examType: exam.examType ?? "",
       }, { originalId, avoid: avoidSetOf(used) });
       if (!result.ok) {
-        const error: VersionError = result.error === "length_invalid" || result.error === "difficulty_invalid" || result.error === "time_limit_invalid" ? "unexpected" : result.error;
+        const error: VersionError = result.error === "length_invalid" || result.error === "difficulty_invalid" || result.error === "time_limit_invalid" || result.error === "exam_type_invalid" ? "unexpected" : result.error;
         return refuse(error, { available: result.available, length: exam.length, courseId: exam.courseId, originalId });
       }
       const family = await db.mockExam.findMany({ where: familyWhere(userId, originalId), select: { id: true, createdAt: true } });
@@ -65,7 +67,7 @@ export async function createAlternativeMockExam(userId: string, mockExamId: stri
       return { ok: true, id: result.id, courseId: exam.courseId, difficultyApplied: result.difficultyApplied, version };
     });
   } catch (error) {
-    logError("mock_exam_version_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { ...context, errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }
@@ -80,17 +82,19 @@ export async function checkAlternativeVersion(userId: string, mockExamId: string
   try {
     const exam = mockExamId ? await db.mockExam.findFirst({
       where: { id: mockExamId, userId },
-      select: { id: true, courseId: true, originalId: true, topicKeys: true, length: true, difficulty: true, includeGenerated: true, timeLimitMinutes: true },
+      select: { id: true, courseId: true, originalId: true, topicKeys: true, length: true, difficulty: true, includeGenerated: true, timeLimitMinutes: true, examType: true },
     }) : null;
     if (!exam) return null;
     const used = await db.mockExamQuestion.findMany({ where: { mockExam: familyWhere(userId, exam.originalId ?? exam.id) }, select: { groupId: true, generatedQuestionId: true, text: true } });
     const fit = await alternativeVersionFits(userId, {
       courseId: exam.courseId, length: String(exam.length), difficulty: exam.difficulty, topics: exam.topicKeys, includeGenerated: exam.includeGenerated, timeLimit: exam.timeLimitMinutes == null ? "" : String(exam.timeLimitMinutes),
+        // The original's exam type (none on an exam made before exam types).
+        examType: exam.examType ?? "",
     }, avoidSetOf(used));
     if (!fit) return null;
     return fit.ok ? { ok: true } : { ok: false, error: fit.error, available: fit.available, length: exam.length };
   } catch (error) {
-    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "check", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "check", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return null;
   }
 }
@@ -106,7 +110,7 @@ export async function getMockExamVersions(userId: string, mockExamId: string): P
     const family = numberVersions(await db.mockExam.findMany({ where: familyWhere(userId, exam.originalId ?? exam.id), select: { id: true, createdAt: true, status: true } }));
     return { current: family.find(item => item.id === exam.id)?.version ?? 1, versions: family };
   } catch (error) {
-    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "list", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("mock_exam_version_failed", { userId, mockExamId: mockExamId.slice(0, 100), entity: "list", errorType: errorType(error), errorCode: errorCode(error) }, error);
     throw error;
   }
 }

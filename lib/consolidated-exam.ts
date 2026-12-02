@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { COUNTED_EXAM_PAPERS } from "@/lib/file-visibility";
+import type { OfferedExamType } from "@/lib/file-metadata-rules";
 import { isLowConfidence, tierFor, type LikelihoodTier } from "@/lib/likelihood-tiers";
 import { logError } from "@/lib/logger";
 import { sourceQuestionOf } from "@/lib/mock-exam-rules";
@@ -74,13 +75,23 @@ function sectionsOf(questions: ExamQuestion[]) {
 
 const errorType = (error: unknown) => (error instanceof Error ? error.name : "Unknown");
 
-export async function getConsolidatedExam(courseId: string): Promise<ConsolidatedExam> {
+// One exam type (Exam 1, Exam 2, Midterm or Final): the student chose which exam they are studying for. Only that type's
+// papers count: the questions asked in them, "Appeared in X of Y" (X and Y are that type's papers), the tiers and the low
+// confidence note. The order follows those papers too: the most of them first, then the newest of them, then the course
+// ranking; positions are numbered down that order. The grouping stays course-wide (a question asked in Exam 1 and the
+// Final is one question, and keeps its ID, so marks done and reports carry over). Without a type, every paper counts.
+export function orderForExamType<T extends { rank: number; papers: Array<{ year: number | null }> }>(questions: T[]): T[] {
+  const newest = (question: T) => Math.max(0, ...question.papers.map(paper => paper.year ?? 0));
+  return [...questions].sort((a, b) => b.papers.length - a.papers.length || newest(b) - newest(a) || a.rank - b.rank);
+}
+
+export async function getConsolidatedExam(courseId: string, examType?: OfferedExamType | null): Promise<ConsolidatedExam> {
   // getQuestionBank logs its own failures; the paper list is logged here.
   const [bank, coursePapers] = await Promise.all([
     getQuestionBank(courseId),
     // Only published papers count (US-13): a pending or rejected submission never changes X or Y.
-    db.courseFile.findMany({ where: { courseId, ...COUNTED_EXAM_PAPERS }, select: { id: true } }).catch(error => {
-      logError("question_bank_retrieval_failed", { courseId, source: "consolidated_exam", errorType: errorType(error) });
+    db.courseFile.findMany({ where: { courseId, ...COUNTED_EXAM_PAPERS, ...(examType && { examType }) }, select: { id: true } }).catch(error => {
+      logError("question_bank_retrieval_failed", { courseId, source: "consolidated_exam", errorType: errorType(error) }, error);
       throw error;
     }),
   ]);
@@ -88,9 +99,10 @@ export async function getConsolidatedExam(courseId: string): Promise<Consolidate
   // groups until an admin regroups; it is left out here so X never counts a paper that Y does not.
   const paperIds = new Set(coursePapers.map(paper => paper.id));
   const totalPapers = paperIds.size;
-  const questions = bank.groups
-    .map(group => ({ group, papers: group.papers.filter(paper => paperIds.has(paper.id)) }))
-    .filter(({ papers }) => papers.length > 0)
+  const counted = bank.groups
+    .map(group => ({ group, rank: group.rank, papers: group.papers.filter(paper => paperIds.has(paper.id)) }))
+    .filter(({ papers }) => papers.length > 0);
+  const questions = (examType ? orderForExamType(counted) : counted)
     .map(({ group, papers }, index): ExamQuestion => ({
       id: group.id, position: index + 1, rank: group.rank, text: groupText(group),
       ...(group.sourcePreview && papers.some(paper => paper.id === group.sourcePreview?.fileId) && { sourcePreview: group.sourcePreview }),

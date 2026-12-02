@@ -68,7 +68,7 @@ export async function getCorrectionPage(courseId: string, { page: requestedPage 
       ]);
       return { course, groups, total, page, totalPages, totalPapers, log, ungrouped, query: keyword };
     } catch (error) {
-      logError("question_correction_retrieval_failed", { courseId, errorType: errorType(error) });
+      logError("question_correction_retrieval_failed", { courseId, errorType: errorType(error) }, error);
       throw error;
     }
   });
@@ -89,7 +89,7 @@ export async function getQuestionCorrection(courseId: string, questionId: string
     ]);
     return { course, question, groups, history, reviewReason: questionReviewReason(question.text) };
   } catch (error) {
-    logError("question_correction_retrieval_failed", { courseId, questionId, errorType: errorType(error) });
+    logError("question_correction_retrieval_failed", { courseId, questionId, errorType: errorType(error) }, error);
     throw error;
   }
 }
@@ -213,7 +213,7 @@ export async function correctQuestion(adminId: string, courseId: string, correct
       await db.$transaction(tx => applyCorrection(tx, adminId, courseId, saved));
     } catch (error) {
       if (error instanceof Refused) return refuse(error.reason);
-      logError("question_correction_failed", { ...context, errorType: errorType(error) });
+      logError("question_correction_failed", { ...context, errorType: errorType(error) }, error);
       return { ok: false, error: "unexpected" };
     }
     const rebuilt = await rebuildQuestionBank(courseId);

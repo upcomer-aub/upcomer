@@ -70,10 +70,10 @@ export async function requestPasswordReset(email: string, { now = new Date(), se
       await send({ to: user.email, subject: "Reset your Upcomer password", text: resetEmail(link) });
       logError("password_reset_requested", { outcome: "sent", userId: user.id, resetLinkId: created.id });
     } catch (error) {
-      logError("password_reset_email_failed", { userId: user.id, reason: error instanceof MailError ? error.reason : "send_failed", errorType: errorType(error) });
+      logError("password_reset_email_failed", { userId: user.id, reason: error instanceof MailError ? error.reason : "send_failed", errorType: errorType(error) }, error);
     }
   } catch (error) {
-    logError("password_reset_failed", { stage: "request", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("password_reset_failed", { stage: "request", errorType: errorType(error), errorCode: errorCode(error) }, error);
   }
 }
 
@@ -104,7 +104,7 @@ export async function checkResetToken(token: string, now = new Date()): Promise<
     if (rejection) return rejectToken(rejection, row?.id);
     return { ok: true, tokenId: row!.id, userId: row!.userId };
   } catch (error) {
-    logError("password_reset_failed", { stage: "check", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("password_reset_failed", { stage: "check", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, reason: "unexpected" };
   }
 }
@@ -142,7 +142,7 @@ export async function resetPassword(token: string, password: string, confirm: st
     return { ok: true, userId: result.userId };
   } catch (error) {
     if (error instanceof Rejected) return { ok: false, error: rejectToken(error.reason, error.tokenId).reason };
-    logError("password_reset_failed", { stage: "reset", errorType: errorType(error), errorCode: errorCode(error) });
+    logError("password_reset_failed", { stage: "reset", errorType: errorType(error), errorCode: errorCode(error) }, error);
     return { ok: false, error: "unexpected" };
   }
 }

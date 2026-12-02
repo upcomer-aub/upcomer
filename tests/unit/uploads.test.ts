@@ -72,7 +72,7 @@ describe("upload file validation", () => {
 describe("upload form parsing", () => {
   const form = (fields: Record<string, string> = {}, withFile = true) => {
     const data = new FormData();
-    for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final Exam", ...fields })) data.set(name, value);
+    for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Final Exam", ...((fields.category ?? "EXAM") === "EXAM" && { examType: "FINAL" }), ...fields })) data.set(name, value);
     if (withFile) data.set("file", new File([pdf], "final.pdf"));
     return data;
   };
@@ -84,7 +84,12 @@ describe("upload form parsing", () => {
     expect(parsed.file.name).toBe("final.pdf");
   });
   it("leaves blank optional fields undefined", () => {
-    expect(parseUploadForm(form({ year: "", termId: " ", examType: "", topic: "", professorId: "" }), now)).toMatchObject({ year: undefined, termId: undefined, examType: undefined, topic: undefined, professorId: undefined });
+    // A material, since an exam's type is required.
+    expect(parseUploadForm(form({ category: "MATERIAL", year: "", termId: " ", examType: "", topic: "", professorId: "" }), now)).toMatchObject({ year: undefined, termId: undefined, examType: undefined, topic: undefined, professorId: undefined });
+    expect(parseUploadForm(form({ year: "", termId: " ", topic: "", professorId: "" }), now)).toMatchObject({ year: undefined, termId: undefined, examType: "FINAL", topic: undefined, professorId: undefined });
+  });
+  it("refuses an exam without its type", () => {
+    expect(() => parseUploadForm(form({ examType: "" }), now)).toThrow(expect.objectContaining({ reason: "type_required", status: 400 }));
   });
   it.each([
     [{ category: "OTHER" }, "invalid_fields"], [{ category: "" }, "invalid_fields"], [{ title: "   " }, "invalid_fields"], [{ title: "x".repeat(151) }, "invalid_fields"],

@@ -40,6 +40,7 @@ async function upload(page: Page, bytes: Uint8Array, title: string) {
     form.set("category", "EXAM");
     form.set("courseId", input.courseId);
     form.set("title", input.title);
+    form.set("examType", "FINAL");
     form.set("file", new File([new Uint8Array(input.bytes)], "exam.pdf", { type: "application/pdf" }));
     const result = await fetch("/api/admin/uploads", { method: "POST", body: form });
     return { status: result.status, body: await result.json() };

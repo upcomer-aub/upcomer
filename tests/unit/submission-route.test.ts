@@ -11,7 +11,7 @@ import { UploadError } from "@/lib/uploads";
 const pdf = Buffer.from("%PDF-1.4\nexample");
 function submit(fields: Record<string, string> = {}, file: File | null = new File([pdf], "my-final.pdf"), headers: Record<string, string> = {}) {
   const form = new FormData();
-  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Secret Title", ...fields })) form.set(name, value);
+  for (const [name, value] of Object.entries({ category: "EXAM", courseId: "course-a", title: "Secret Title", ...((fields.category ?? "EXAM") === "EXAM" && { examType: "FINAL" }), ...fields })) form.set(name, value);
   if (file) form.set("file", file);
   return new Request("http://localhost/api/submissions", { method: "POST", body: form, headers });
 }

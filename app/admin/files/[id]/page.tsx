@@ -21,7 +21,7 @@ export default async function EditFilePage({ params, searchParams }: { params: P
     <p><Link href={`/admin/files/${encodeURIComponent(file.id)}/manage`}>Replace or remove file</Link></p>
     <form className="card form" action={saveFileMetadataAction}>
       <input type="hidden" name="id" value={file.id} />
-      <FileMetadataFields category={file.category} courses={courses} terms={terms} file={file} />
+      <FileMetadataFields category={file.category} courses={courses} terms={terms} file={file} typeRequiredInBrowser />
       <button className="button" type="submit">Save file details</button>
     </form>
   </>;

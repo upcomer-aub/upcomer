@@ -44,6 +44,7 @@ async function uploadExam(page: Page, title: string, name: string, bytes: Uint8A
   await page.getByRole("link", { name: "Upload Previous Exam" }).click();
   await page.getByLabel("Course").selectOption(courseId);
   await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("File").setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from(bytes) });
   await page.getByRole("button", { name: "Upload exam" }).click();
   await expect(page.getByRole("status")).toContainText(`Uploaded “${title}”`);

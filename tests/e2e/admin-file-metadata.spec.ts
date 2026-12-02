@@ -50,7 +50,7 @@ test("an admin sets course, professor, year, term, topic, and type and they are 
   await page.getByLabel("Professor (optional)").selectOption({ label: "Professor A" });
   await page.getByLabel("Year (optional)").fill("2025");
   await page.getByLabel("Term (optional)").selectOption({ label: "Fall" });
-  await page.getByLabel("Type (optional)").selectOption({ label: "Final" });
+  await page.getByLabel("Exam type").selectOption({ label: "Final" });
   await page.getByLabel("Topic (optional)").fill("Routing");
   await page.getByRole("button", { name: "Save file details" }).click();
   await expect(page).toHaveURL(/\/admin\/files\?courseId=course-eece350&saved=1$/);
@@ -64,7 +64,7 @@ test("an admin sets course, professor, year, term, topic, and type and they are 
   await openEdit(page, files.tag.title);
   await expect(page.getByLabel("Professor (optional)")).toHaveValue("prof-a");
   await expect(page.getByLabel("Year (optional)")).toHaveValue("2025");
-  await expect(page.getByLabel("Type (optional)")).toHaveValue("FINAL");
+  await expect(page.getByLabel("Exam type")).toHaveValue("FINAL");
   await expect(page.getByLabel("Topic (optional)")).toHaveValue("Routing");
 
   await page.goto("/courses/course-eece350/exams");
@@ -102,7 +102,7 @@ test("a file retagged to another course moves to that course only", async ({ pag
   // Only the new course's professors are offered.
   await expect(page.getByLabel("Professor (optional)").getByRole("option", { name: "Professor A" })).toHaveCount(0);
   await page.getByLabel("Professor (optional)").selectOption({ label: "Professor B" });
-  await page.getByLabel("Type (optional)").selectOption({ label: "Midterm" });
+  await page.getByLabel("Exam type").selectOption({ label: "Midterm" });
   await page.getByRole("button", { name: "Save file details" }).click();
   await expect(page).toHaveURL(/\/admin\/files\?courseId=course-eece330&saved=1$/);
   await expect(page.getByRole("heading", { name: files.retag.title, exact: true })).toBeVisible();

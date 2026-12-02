@@ -60,11 +60,11 @@ describe("submit page", () => {
   });
   it("shows a type only for exams", () => {
     render(<SubmissionForm courses={courses} terms={terms} />);
-    expect(screen.getByLabelText("Type (optional)")).toBeTruthy();
+    expect(screen.getByLabelText("Exam type")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Course material"));
-    expect(screen.queryByLabelText("Type (optional)")).toBeNull();
+    expect(screen.queryByLabelText("Exam type")).toBeNull();
     fireEvent.click(screen.getByLabelText("A past exam"));
-    expect(screen.getByLabelText("Type (optional)")).toBeTruthy();
+    expect(screen.getByLabelText("Exam type")).toBeTruthy();
   });
 });
 

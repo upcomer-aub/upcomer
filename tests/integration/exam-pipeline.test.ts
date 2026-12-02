@@ -168,7 +168,7 @@ describe.sequential("exam pipeline end to end", () => {
     const courseId = await newCourse();
     await uploadAndProcess(courseId, SAMPLE_EXAMS);
     for (const sample of FAILING_SAMPLES) {
-      const response = await upload(uploadRequest({ category: "EXAM", courseId, title: sample.title }, { name: sample.fileName, bytes: sample.bytes }));
+      const response = await upload(uploadRequest({ category: "EXAM", courseId, title: sample.title, examType: "FINAL" }, { name: sample.fileName, bytes: sample.bytes }));
       // They start with %PDF-, so the upload check lets them through; only extraction can tell they have no text.
       expect(response.status).toBe(201);
       const fileId = (await response.json()).file.id;
@@ -182,7 +182,7 @@ describe.sequential("exam pipeline end to end", () => {
   it("retries a failed image-only PDF and records another failed attempt", async () => {
     const courseId = await newCourse();
     const sample = FAILING_SAMPLES[0];
-    const response = await upload(uploadRequest({ category: "EXAM", courseId, title: sample.title }, { name: sample.fileName, bytes: sample.bytes }));
+    const response = await upload(uploadRequest({ category: "EXAM", courseId, title: sample.title, examType: "FINAL" }, { name: sample.fileName, bytes: sample.bytes }));
     const fileId = (await response.json()).file.id;
     const { retryFailedExam } = await import("@/lib/exam-processing");
     expect(await retryFailedExam(fileId)).toMatchObject({ ok: false, reason: "no_text" });

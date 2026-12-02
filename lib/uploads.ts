@@ -12,7 +12,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, UPLOAD_FILE_TYPES, UPLOAD_TYPES_LAB
 const STATUS = {
   invalid_fields: 400, empty_file: 400, content_mismatch: 400,
   // The file metadata reasons shared with the admin edit page (US-72).
-  course_required: 400, invalid_year: 400, topic_too_long: 400, professor_not_assigned: 400, term_not_found: 400, invalid_type: 400, type_not_allowed: 400,
+  course_required: 400, invalid_year: 400, topic_too_long: 400, professor_not_assigned: 400, term_not_found: 400, invalid_type: 400, type_not_allowed: 400, type_required: 400,
   course_not_found: 404, file_too_large: 413, unsupported_type: 415,
   storage_failed: 500, record_failed: 500,
 } as const;

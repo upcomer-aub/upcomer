@@ -1,3 +1,4 @@
+import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { reportAdviceAction } from "@/lib/advice-report-actions";
 import { ADVICE_REPORT_REASONS, MAX_ADVICE_REPORT_NOTE_LENGTH } from "@/lib/advice-report-rules";
 
@@ -16,6 +17,7 @@ export function ReportAdviceForm({ courseId, adviceId, page }: { courseId: strin
       <textarea name="note" maxLength={MAX_ADVICE_REPORT_NOTE_LENGTH} rows={3} />
     </label>
     <p className="muted">Only admins see your report. The author is not told who reported it.</p>
-    <button className="button" type="submit">Send report</button>
+    {/* Fix list M8: disabled and says so while it is sent, so a second click sends nothing. */}
+    <PendingSubmitButton className="button" label="Send report" ariaLabel="Send report" pendingLabel="Sending…" pendingAriaLabel="Sending report" />
   </form>;
 }

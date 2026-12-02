@@ -136,7 +136,8 @@ test("advice its author deleted after the page was opened cannot be reported any
   try {
     await logIn(authorPage, author.email);
     await authorPage.goto(`${feed}/${ids.gone}/edit`);
-    await authorPage.getByRole("button", { name: "Delete advice" }).click();
+    await authorPage.getByText("Delete advice", { exact: true }).click();
+    await authorPage.getByRole("button", { name: "Yes, delete this advice" }).click();
     await expect(authorPage.getByRole("status").filter({ hasText: "Your advice was deleted." })).toBeVisible();
   } finally {
     await authorPage.close();

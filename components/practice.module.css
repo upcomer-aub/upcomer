@@ -1,5 +1,11 @@
-.choices { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; min-width: 0; }
-.choices label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+/* Outcome choices as pill toggles: the radio stays a real, focusable input; the pill colors in when picked. */
+.choices { display: flex; flex-wrap: wrap; gap: .6rem; border: 0; border-radius: 12px; background: var(--tint); padding: .85rem 1rem 1rem; min-width: 0; margin: 0; }
+.choices legend { float: left; width: 100%; margin-bottom: .6rem; padding: 0; font-weight: 700; }
+.choices label { display: inline-flex; align-items: center; gap: .55rem; border: 2px solid var(--border); border-radius: 999px; background: var(--surface); padding: .5rem 1.1rem .5rem .85rem; font-weight: 600; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease; }
+.choices label:hover { border-color: var(--primary); transform: translateY(-1px); }
+.choices label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.choices label:has(input[value="CORRECT"]:checked) { border-color: var(--tone-green); background: var(--tone-green-soft); color: var(--success-text); }
+.choices label:has(input[value="INCORRECT"]:checked) { border-color: var(--danger-text); background: var(--danger-bg); color: var(--danger-text); }
 .choices input[type="radio"], .confirmation input[type="checkbox"] { width: 1.1rem; min-height: 1.1rem; height: 1.1rem; padding: 0; flex-shrink: 0; }
 .confirmation label { display: flex; align-items: center; gap: .6rem; }
-.prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.02rem; line-height: 1.7; }

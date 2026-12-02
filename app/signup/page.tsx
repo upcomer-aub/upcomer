@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { PASSWORD_MIN_LENGTH, safeNext } from "@/lib/auth";
 import { signUpAction } from "@/lib/auth-actions";
 
@@ -34,7 +35,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       <label className="field"><span>Name</span><input name="name" autoComplete="name" required /></label>
       <label className="field"><span>Email</span><input type="email" name="email" autoComplete="email" required /></label>
       <label className="field"><span>Password</span><input type="password" name="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} required /></label>
-      <button className="button button-lg" type="submit">Create account</button>
+      <PendingSubmitButton className="button button-lg" label="Create account" ariaLabel="Create account" pendingLabel="Creating your account…" pendingAriaLabel="Creating your account" />
     </form>
     <p className="muted auth-switch">Already have an account? <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Log in</Link>.</p>
   </div></div>;

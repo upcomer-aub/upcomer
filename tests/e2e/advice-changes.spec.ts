@@ -112,7 +112,10 @@ test("a visitor opening the edit page is sent to log in", async ({ page }) => {
 test("the author deletes their advice: it leaves the feed at once, and the edit page is gone", async ({ page }) => {
   await logIn(page, author.email);
   await page.goto(`${feed}/${ids.remove}/edit`);
-  await page.getByRole("button", { name: "Delete advice" }).click();
+  // A danger button that asks once more (fix list M8); nothing is deleted until the second click.
+  await page.getByText("Delete advice", { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${ids.remove}/edit$`));
+  await page.getByRole("button", { name: "Yes, delete this advice" }).click();
   await expect(page).toHaveURL(new RegExp(`${feed}\\?deleted=1$`));
   await expect(status(page)).toHaveText("Your advice was deleted. Other students no longer see it.");
   await expect(page.getByText(`Delete me ${stamp}`)).toHaveCount(0);

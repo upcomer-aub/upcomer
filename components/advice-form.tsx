@@ -20,10 +20,11 @@ function Target({ kind, options, value }: { kind: AdviceScopeName; options: Advi
     : kind === "TOPIC" ? options.topics.map(topic => ({ value: topic, label: topic }))
     : options.questions.map(question => ({ value: question.id, label: `#${question.rank} ${question.label}` }));
   if (!items.length) return <p className="muted">This course has nothing to choose here yet. Pick another scope.</p>;
-  return <select key={kind} name="scopeValue" defaultValue={value} required aria-label={SCOPE_LABELS[kind]}>
+  // Inside a label, so the form's layout gives it its own row like every other field.
+  return <label>{SCOPE_LABELS[kind]}<select key={kind} name="scopeValue" defaultValue={value} required aria-label={SCOPE_LABELS[kind]}>
     <option value="">Choose…</option>
     {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-  </select>;
+  </select></label>;
 }
 
 // The typed values come back in the state after a refusal (the same pattern as the profile form), so nothing the student
@@ -33,7 +34,7 @@ export function AdviceForm({ courseId, options }: { courseId: string; options: A
   const values = state.values;
   const [kind, setKind] = useState<AdviceScopeName>((values?.scopeKind as AdviceScopeName) ?? "COURSE");
   useEffect(() => { if (state.status === "published") setKind("COURSE"); }, [state]);
-  return <form action={formAction}>
+  return <form className="card form" action={formAction}>
     <input type="hidden" name="courseId" value={courseId} />
     {state.status === "published" && <p role="status">Your advice was published.</p>}
     {state.status === "error" && <p role="alert">{adviceMessage(state.error ?? "unexpected")}</p>}

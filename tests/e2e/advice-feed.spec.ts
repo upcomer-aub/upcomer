@@ -154,6 +154,9 @@ test("a student's new advice shows at the top at once, though the feed is cached
   await page.goto(feed);
   await expect(posts(page).first()).toContainText(title.question);
   const fresh = `Fresh advice ${stamp}`;
+  // QA M1: the form is laid out like the edit page, so its inputs are full-width boxes, not thin inline fields.
+  await expect(page.locator("form.card.form").filter({ has: page.getByLabel("Title") })).toBeVisible();
+  expect((await page.getByLabel("Title").boundingBox())?.width ?? 0).toBeGreaterThan(200);
   await page.getByLabel("Title").fill(fresh);
   await page.getByLabel("Your advice").fill("Go to office hours in week 3.");
   await page.getByRole("button", { name: "Publish advice" }).click();

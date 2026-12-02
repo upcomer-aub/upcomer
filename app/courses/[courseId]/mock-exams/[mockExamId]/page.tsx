@@ -10,6 +10,7 @@ import { getMockExam } from "@/lib/mock-exams";
 import { DIFFICULTY_LABELS, mixMessage, mockExamTitle, parsePositions, SAME_QUESTIONS_NOTE, shorterMessage, sittingMessage, tooLongMessage } from "@/lib/mock-exam-rules";
 import { TIME_UP_NOTICE, timeLimitLabel } from "@/lib/mock-exam-timing";
 import { markMockExam } from "@/lib/mock-marking";
+import { markingSummary } from "@/lib/mock-marking-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ export default async function MockExamPage({ params, searchParams }: {
     {versionError && <p className="notice error" role="alert">{versionMessage(versionError, count(available), count(length))}</p>}
     {/* US-49: whether the answers were marked. */}
     {exam.status === "SUBMITTED" && <p className="muted" data-marked={exam.markedAt ? "yes" : "no"}>{exam.markedAt
-      ? <>Your answers were marked against the answer keys. See each question below, or <Link href={`/courses/${encodeURIComponent(courseId)}/mock-exams/${encodeURIComponent(exam.id)}/results`}>See your results</Link>.</>
+      ? <>{markingSummary(exam.questions.map(question => question.outcome ?? "NO_KEY"))} See each question below, or <Link href={`/courses/${encodeURIComponent(courseId)}/mock-exams/${encodeURIComponent(exam.id)}/results`}>See your results</Link>.</>
       : "Your answers could not be marked yet. Reload the page to try again."}</p>}
     <MockExamSitting exam={exam} />
     <MockExamVersionsSection courseId={courseId} mockExamId={exam.id} family={family} check={versionCheck} />

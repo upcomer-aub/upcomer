@@ -55,6 +55,9 @@ test("a student signs up, logs in, adds a course to My Courses, and logs out", a
 
   await logIn(page, email, "wrong-password");
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
+  // Fix list M10: the email typed is still there, and it is not in the address.
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  expect(page.url()).not.toContain(encodeURIComponent(email));
 
   await logIn(page, email);
   await expect(page).toHaveURL(/\/my-courses$/);

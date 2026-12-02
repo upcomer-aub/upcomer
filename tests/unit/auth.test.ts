@@ -172,6 +172,23 @@ describe("sessions", () => {
     expect(await getCurrentUser()).toBeNull();
     expect(logError).toHaveBeenCalledWith("session_validation_failed", { reason: "unknown_token" });
   });
+  it("clears a stale cookie where it can, and logs the same stale token only once (fix list T6)", async () => {
+    sessionFindUnique.mockResolvedValue(null);
+    cookieStore.set(SESSION_COOKIE, "stale-again");
+    expect(await getCurrentUser()).toBeNull();
+    expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
+    // A page render cannot write cookies: the cookie stays, and the same token is not logged again.
+    cookieStore.set(SESSION_COOKIE, "stale-again");
+    const remove = vi.spyOn(cookieStore, "delete").mockImplementation(() => { throw new Error("Cookies can only be modified in a Server Action or Route Handler."); });
+    try {
+      expect(await getCurrentUser()).toBeNull();
+      expect(await getCurrentUser()).toBeNull();
+    } finally {
+      remove.mockRestore();
+    }
+    expect(cookieStore.get(SESSION_COOKIE)?.value).toBe("stale-again");
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
   it("refuses an expired session, logs it, and deletes it", async () => {
     sessionFindUnique.mockResolvedValue({ id: "session-1", userId: "user-1", expiresAt: new Date(Date.now() - 1000), user: student });
     cookieStore.set(SESSION_COOKIE, "old-token");

@@ -146,6 +146,11 @@ p.card.muted { margin-bottom: 0; padding: 2.5rem 1.5rem; border-style: dashed; b
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .button-arrow:hover::after { transform: translateX(3px); }
 .button-secondary { background: var(--surface); color: var(--text); border-color: var(--border); box-shadow: var(--shadow-sm); }
+.button.danger, .button.danger:hover, .button.danger:disabled:hover { background: var(--danger-text); color: light-dark(#FFFFFF, #1A0A0C); box-shadow: none; }
+.button.danger:hover { filter: brightness(.92); }
+details.confirm > summary { width: fit-content; list-style: none; }
+details.confirm > summary::-webkit-details-marker { display: none; }
+details.confirm[open] > summary { opacity: .6; }
 .button-secondary:hover { background: var(--tint); color: var(--brand); border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); box-shadow: var(--shadow-sm); }
 .button-ghost { background: transparent; color: var(--link); box-shadow: none; padding-inline: .75rem; }
 .button-ghost:hover { background: var(--tint); color: var(--brand); box-shadow: none; }
@@ -250,18 +255,19 @@ section.card.feature:hover::after { opacity: 1; }
 .search > input { flex: 1 1 100%; }
 .search select { flex: 1 1 12rem; min-width: 0; }
 .search .button { margin-top: 0; flex: 0 0 auto; padding-inline: 1.6rem; }
-.search input, .search select, .form input, .form select, .field input, .field select, .field textarea {
+.search input, .search select, .form input, .form select, .form textarea, .field input, .field select, .field textarea {
   width: 100%; min-height: 2.85rem; border: 1px solid var(--input-border); border-radius: var(--radius-small); background: var(--surface); color: var(--text);
   padding: .6rem .9rem; font: inherit; font-weight: 400; transition: border-color var(--ease), box-shadow var(--ease), background-color var(--ease);
 }
 .search input, .search select { border-color: var(--border); background: light-dark(#F8FBF9, var(--surface)); }
-.search input:hover, .search select:hover, .form input:hover, .form select:hover, .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--primary); }
-.search input::placeholder, .form input::placeholder, .field input::placeholder { color: var(--muted); opacity: 1; }
-.search input:focus-visible, .search select:focus-visible, .form input:focus-visible, .form select:focus-visible, .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible {
+.search input:hover, .search select:hover, .form input:hover, .form select:hover, .form textarea:hover, .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--primary); }
+.search input::placeholder, .form input::placeholder, .form textarea::placeholder, .field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: 1; }
+.search input:focus-visible, .search select:focus-visible, .form input:focus-visible, .form select:focus-visible, .form textarea:focus-visible, .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible {
   outline: none; border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 .form input[type="file"] { padding: .5rem; }
 .form input[type="checkbox"], .checkbox-list input { width: auto; min-height: 0; accent-color: var(--primary); }
+.form label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .55rem; font-weight: 400; }
 input[type="radio"] { accent-color: var(--primary); }
 
 .form { display: grid; gap: 1.1rem; max-width: 28rem; margin: 1.75rem 0; }

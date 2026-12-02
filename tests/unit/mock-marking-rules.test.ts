@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWER_KEY_MAX_POINTS, answerKeyMessage, creditOf, eventCorrect, importantStems, markAnswer, normalizeText, parseAnswerKey, stem,
+  ANSWER_KEY_MAX_POINTS, answerKeyMessage, creditOf, eventCorrect, importantStems, keyless, markAnswer, markingSummary, normalizeText, parseAnswerKey, stem,
 } from "@/lib/mock-marking-rules";
 
 // US-49 marking rules: an answer is marked only against an admin's answer key, by the key points it covers. No key means
@@ -75,6 +75,22 @@ describe("markAnswer", () => {
     }
   });
 
+  it("is UNANSWERED for a blank answer even without a key, and then counts neither as a mark nor as evidence (fix list M4)", () => {
+    for (const noKey of [null, { keyPoints: [], explanation: "x" }]) {
+      for (const answer of [null, "", "  ?! "]) {
+        const marking = markAnswer(answer, noKey);
+        expect(marking).toMatchObject({ outcome: "UNANSWERED", matchedPoints: [], missedPoints: [] });
+        expect(marking.feedback).toBe("You did not answer this question. It has no answer key yet.");
+        expect(keyless(marking)).toBe(true);
+        expect(creditOf(marking)).toBeNull();
+      }
+    }
+    // A blank answer to a keyed question still counts, as before: zero credit.
+    const keyed = markAnswer("", key);
+    expect(keyless(keyed)).toBe(false);
+    expect(creditOf(keyed)).toBe(0);
+  });
+
   it("needs every important word of a point, not just one", () => {
     expect(markAnswer("sequence", { keyPoints: ["sequence numbers are synchronised"], explanation: "" }).outcome).toBe("INCORRECT");
   });
@@ -104,5 +120,17 @@ describe("parseAnswerKey", () => {
   it("gives each refusal its message, and the general one for anything else", () => {
     expect(answerKeyMessage("points_required")).toBe("Write at least one key point, one per line.");
     expect(answerKeyMessage("<b>")).toBe("The answer key could not be saved. Please try again.");
+  });
+});
+
+describe("markingSummary (fix list M3)", () => {
+  it("never says answers were marked against keys that do not exist", () => {
+    expect(markingSummary(["NO_KEY", "NO_KEY", "UNANSWERED"])).toBe("None of your answers could be marked yet: no question you answered has an answer key.");
+    expect(markingSummary(["UNANSWERED", "UNANSWERED"])).toBe("You left every question blank, so there was nothing to mark.");
+  });
+  it("counts the marked answers, and the unkeyed ones apart", () => {
+    expect(markingSummary(["CORRECT", "PARTIAL", "NO_KEY"])).toBe("2 of 3 answers were marked against the answer keys; 1 had no answer key yet, so it was not marked.");
+    expect(markingSummary(["INCORRECT", "UNANSWERED"])).toBe("1 of 1 answer was marked against the answer keys.");
+    expect(markingSummary(["CORRECT", "NO_KEY", "NO_KEY"])).toContain("2 had no answer key yet, so they were not marked");
   });
 });

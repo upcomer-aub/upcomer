@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { deleteAdviceAction, editAdviceAction } from "@/lib/advice-change-actions";
 import { adviceChangeMessage, getOwnAdvice } from "@/lib/advice-changes";
 import { ADVICE_BODY_MAX_LENGTH, ADVICE_LINK_TITLE_MAX_LENGTH, ADVICE_TITLE_MAX_LENGTH, ANONYMOUS_AUTHOR_LABEL } from "@/lib/advice-rules";
@@ -51,9 +52,14 @@ export default async function EditAdvicePage({ params, searchParams }: {
     <section className="card form" aria-labelledby="delete-advice">
       <h2 id="delete-advice">Delete this advice</h2>
       <p className="muted">Other students will no longer see it. This cannot be undone.</p>
+      {/* Fix list M8: a danger button that asks once more before it deletes; it works without JavaScript. */}
       <form action={deleteAdviceAction}>
         {hidden}
-        <button className="button danger" type="submit">Delete advice</button>
+        <details className="confirm">
+          <summary className="button danger">Delete advice</summary>
+          <p>Delete this advice for good?</p>
+          <PendingSubmitButton className="button danger" label="Yes, delete it" ariaLabel="Yes, delete this advice" pendingLabel="Deleting…" pendingAriaLabel="Deleting the advice" />
+        </details>
       </form>
     </section>
   </>;

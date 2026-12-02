@@ -1,1 +1,1 @@
-{ "kind": "smoke", "url": "https://upcomer-perf-perf.up.railway.app", "note": "Smoke test: 1 then 5 students, 30 s each, on commit 6dcc6af.", "attempt": 3 }
+{ "kind": "smoke", "url": "https://upcomer-perf-perf.up.railway.app", "note": "Smoke test: 1 then 5 students, 30 s each, on commit 6dcc6af.", "attempt": 4 }

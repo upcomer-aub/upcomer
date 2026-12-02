@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const { getUploadOptions, getTermOptions, requireUser, getMySubmissions } = vi.hoisted(() => ({
@@ -21,11 +21,13 @@ const courses = [
   { id: "course-b", code: "EECE330", name: "Data Structures", professors: [] },
 ];
 const terms = [{ id: "term-fall", name: "Fall" }];
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 const course = { id: "course-a", code: "EECE350", name: "Computer Networks" };
 const submission = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
   id, title: `Title ${id}`, status, category: "EXAM", rejectionReason: null, course, createdAt: new Date("2026-10-17T10:00:00Z"), ...extra,
 });
 
+afterEach(cleanup);
 beforeEach(() => {
   getUploadOptions.mockReset().mockResolvedValue(courses);
   getTermOptions.mockReset().mockResolvedValue(terms);
@@ -65,6 +67,35 @@ describe("submit page", () => {
     expect(screen.queryByLabelText("Exam type")).toBeNull();
     fireEvent.click(screen.getByLabelText("A past exam"));
     expect(screen.getByLabelText("Exam type")).toBeTruthy();
+  });
+  it("pre-selects the type detected from the chosen file's name, and the student's own choice wins", () => {
+    render(<SubmissionForm courses={courses} terms={terms} />);
+    const type = screen.getByLabelText("Exam type") as HTMLSelectElement;
+    expect(type.value).toBe("");
+    fireEvent.change(fileInput(), { target: { files: [new File(["%PDF-1.4"], "EECE350_Final_2024.pdf")] } });
+    expect(type.value).toBe("FINAL");
+    expect(screen.getByTestId("exam-type-detected").textContent).toBe("Detected: Final (from the file name)");
+    fireEvent.change(type, { target: { value: "EXAM_2" } });
+    expect(screen.queryByTestId("exam-type-detected")).toBeNull();
+    fireEvent.change(fileInput(), { target: { files: [new File(["%PDF-1.4"], "Midterm.pdf")] } });
+    expect(type.value).toBe("EXAM_2");
+  });
+  it("leaves the type to choose when the file name says nothing", () => {
+    render(<SubmissionForm courses={courses} terms={terms} />);
+    fireEvent.change(fileInput(), { target: { files: [new File(["%PDF-1.4"], "scan_0042.pdf")] } });
+    expect((screen.getByLabelText("Exam type") as HTMLSelectElement).value).toBe("");
+    expect(screen.queryByTestId("exam-type-detected")).toBeNull();
+  });
+  it("without JavaScript, comes back with the detected type pre-selected and asks to confirm it", async () => {
+    const html = renderToStaticMarkup(await SubmitPage({ searchParams: Promise.resolve({ error: "type_required", courseId: "course-a", category: "EXAM", examType: "MIDTERM", detectedFrom: "text" }) }));
+    expect(html).toContain("Check the detected exam type and submit again.");
+    expect(html).toMatch(/<option value="MIDTERM" selected="">Midterm<\/option>/);
+    expect(html).toContain("Detected: Midterm (from the first page)");
+    // Anything else in the address is ignored: the plain "choose the type" message, nothing pre-selected.
+    const odd = renderToStaticMarkup(await SubmitPage({ searchParams: Promise.resolve({ error: "type_required", examType: "QUIZ", detectedFrom: "text" }) }));
+    expect(odd).toContain("Choose the exam type: Exam 1, Exam 2, Midterm, or Final.");
+    expect(odd).not.toContain("Detected:");
+    expect(odd).not.toMatch(/<option value="QUIZ"/);
   });
 });
 

@@ -27,6 +27,21 @@ beforeEach(() => {
 afterEach(() => errors.mockRestore());
 
 describe("admin upload route", () => {
+  it("never saves an exam without its type, and sends back the type detected from the file name for the admin to confirm", async () => {
+    const response = await POST(upload({ examType: "" }, new File([pdf], "EECE350_Final_2024.pdf")));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      reason: "type_required", error: "Choose the exam type: Exam 1, Exam 2, Midterm, or Final.", detected: { type: "FINAL", from: "file_name", clue: "Final" },
+    });
+    expect(saveUpload).not.toHaveBeenCalled();
+    expect(logged()).toEqual([expect.objectContaining({ event: "upload_rejected", reason: "type_required", courseId: "course-a" })]);
+    expect(JSON.stringify(logged())).not.toContain("Final_2024");
+  });
+  it("sends back no detected type when neither the name nor the PDF says which exam it is", async () => {
+    const response = await POST(upload({ examType: "" }, new File([pdf], "scan.pdf")));
+    expect(await response.json()).toMatchObject({ reason: "type_required", detected: null });
+    expect(saveUpload).not.toHaveBeenCalled();
+  });
   it("refuses a visitor or a student with 403 before reading the upload", async () => {
     getAdminUser.mockResolvedValue(null);
     const response = await POST(upload());

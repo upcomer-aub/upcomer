@@ -2,7 +2,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { logError } from "@/lib/logger";
 import { saveSubmission, submissionMessage } from "@/lib/submissions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-rules";
-import { parseUploadForm, UploadError } from "@/lib/uploads";
+import { isOfferedExamType } from "@/lib/file-metadata-rules";
+import { detectTypeOfRefusedUpload, parseUploadForm, UploadError } from "@/lib/uploads";
+import type { DetectedExamType } from "@/lib/exam-type-detection";
 
 export const runtime = "nodejs";
 
@@ -20,11 +22,17 @@ type Reply = { json: boolean };
 const see = (reply: Reply, location: string, ok = true) =>
   reply.json ? Response.json({ ok, location }) : new Response(null, { status: 303, headers: { Location: location } });
 
-function backToForm(reply: Reply, reason: string, courseId?: string, category?: string, status = 400) {
-  if (reply.json) return Response.json({ ok: false, reason, message: submissionMessage(reason) }, { status });
+// A refused exam without its type comes back with the detected type (a fixed enum value and where it was found), for the
+// form to pre-select; nothing was saved.
+function backToForm(reply: Reply, reason: string, courseId?: string, category?: string, status = 400, detected?: DetectedExamType | null) {
+  if (reply.json) return Response.json({ ok: false, reason, message: submissionMessage(reason), ...(detected !== undefined && { detected }) }, { status });
   const query = new URLSearchParams({ error: reason });
   if (courseId) query.set("courseId", courseId);
   if (category) query.set("category", category);
+  if (detected && isOfferedExamType(detected.type)) {
+    query.set("examType", detected.type);
+    query.set("detectedFrom", detected.from);
+  }
   return see(reply, `/submit?${query}`);
 }
 
@@ -59,7 +67,8 @@ export async function POST(request: Request) {
     if (error instanceof UploadError) {
       // Storage and record failures are already logged with their cause by the upload service.
       if (error.status < 500) logError("submission_refused", { ...context, reason: error.reason });
-      return backToForm(reply, error.reason, courseId, category, error.status);
+      const detected = error.reason === "type_required" ? await detectTypeOfRefusedUpload(form) : undefined;
+      return backToForm(reply, error.reason, courseId, category, error.status, detected);
     }
     logError("submission_failed", { ...context, errorType: error instanceof Error ? error.name : "Unknown" });
     return backToForm(reply, "submission_failed", courseId, category, 500);

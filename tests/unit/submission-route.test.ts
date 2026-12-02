@@ -103,6 +103,16 @@ describe("submission route", () => {
       expect(await response.json()).toEqual({ ok: false, reason: "submission_failed", message: "The file could not be saved. Please try again." });
     });
   });
+  it("never saves an exam without its type, and goes back with the detected type to confirm", async () => {
+    expect(location(await POST(submit({ examType: "" }, new File([pdf], "Midterm 2023.pdf")))))
+      .toBe("/submit?error=type_required&courseId=course-a&category=EXAM&examType=MIDTERM&detectedFrom=file_name");
+    expect(location(await POST(submit({ examType: "" }, new File([pdf], "scan.pdf"))))).toBe("/submit?error=type_required&courseId=course-a&category=EXAM");
+    const json = await POST(submit({ examType: "" }, new File([pdf], "exam2.pdf"), asJson));
+    expect(await json.json()).toEqual({
+      ok: false, reason: "type_required", message: "Choose the exam type: Exam 1, Exam 2, Midterm, or Final.", detected: { type: "EXAM_2", from: "file_name", clue: "exam 2" },
+    });
+    expect(saveSubmission).not.toHaveBeenCalled();
+  });
   it("never echoes an unknown category back", async () => {
     saveSubmission.mockRejectedValue(new UploadError("invalid_fields", "Choose whether this is an exam or a material."));
     expect(location(await POST(submit({ category: "<script>" })))).toBe("/submit?error=invalid_fields&courseId=course-a");

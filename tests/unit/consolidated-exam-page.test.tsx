@@ -6,12 +6,15 @@ import type { LikelihoodTier } from "@/lib/likelihood-tiers";
 const mocks = vi.hoisted(() => ({
   getCourseById: vi.fn(), getConsolidatedExam: vi.fn(), getCurrentUser: vi.fn(), notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.getCurrentUser, requireUser: vi.fn() }));
 vi.mock("@/lib/courses", () => ({ getCourseById: mocks.getCourseById }));
 vi.mock("@/lib/consolidated-exam", () => ({ getConsolidatedExam: mocks.getConsolidatedExam }));
 import ConsolidatedExamPage from "@/app/courses/[courseId]/exam/page";
 import CoursePage from "@/app/courses/[courseId]/page";
+import { getExamTypeChoices, type ExamChoice } from "@/lib/exam-type-choice";
 
 const course = { id: "course-a", code: "EECE350", name: "Computer Networks", faculty: { name: "Engineering" }, professors: [] };
 const paper = (id: string, year: number | null, term: string | null, examType: "FINAL" | "MIDTERM" | null = "FINAL") =>
@@ -44,7 +47,7 @@ beforeEach(() => {
 describe("consolidated exam page (US-18)", () => {
   it("shows every distinct question once, in ranking order, numbered down the page", async () => {
     const html = await page();
-    expect(mocks.getConsolidatedExam).toHaveBeenCalledWith(course.id);
+    expect(mocks.getConsolidatedExam).toHaveBeenCalledWith(course.id, null);
     expect(html).toContain("Upcomer Exam");
     expect(html).toContain("3 distinct questions from 6 previous exams, the most likely first.");
     const order = ["Explain the TCP three-way handshake.", "Consider the network below.", "Define a socket."].map(text => html.indexOf(text));
@@ -144,5 +147,66 @@ describe("likelihood tiers (US-19)", () => {
   });
   it("has no low-confidence note from the minimum up", async () => {
     expect(await page()).not.toContain("Low confidence");
+  });
+});
+
+describe("which exam: the course page and the Upcomer Exam by exam type", () => {
+  const exam1: ExamChoice = { type: "EXAM_1", slug: "exam-1", label: "Exam 1", papers: 1 };
+  const finalChoice: ExamChoice = { type: "FINAL", slug: "final", label: "Final", papers: 4 };
+  const courseHtml = async (query: Record<string, string> = {}) =>
+    renderToStaticMarkup(await CoursePage({ params: Promise.resolve({ courseId: course.id }), searchParams: Promise.resolve(query) }));
+  const examHtml = async (query: Record<string, string> = {}) =>
+    renderToStaticMarkup(await ConsolidatedExamPage({ params: Promise.resolve({ courseId: course.id }), searchParams: Promise.resolve(query) }));
+  beforeEach(() => vi.mocked(getExamTypeChoices).mockReset().mockResolvedValue([]));
+  const links = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(match => [match[2], match[1].replaceAll("&amp;", "&")]);
+
+  it("the course page offers only the course's types with their paper counts, and carries the choice to the exam links", async () => {
+    vi.mocked(getExamTypeChoices).mockResolvedValue([exam1, finalChoice]);
+    const html = await courseHtml();
+    expect(html).toContain("Which exam are you studying for?");
+    expect(links(html)).toEqual(expect.arrayContaining([["Exam 1 · 1 paper", "/courses/course-a?exam=exam-1"], ["Final · 4 papers", "/courses/course-a?exam=final"]]));
+    expect(html).not.toContain("Midterm");
+    // Nothing chosen yet: the Upcomer Exam asks first.
+    expect(links(html)).toEqual(expect.arrayContaining([["Open Upcomer Exam", "/courses/course-a/exam"], ["Generate a Mock Exam", "/courses/course-a/mock-exams"]]));
+    const chosen = await courseHtml({ exam: "final" });
+    expect(chosen).toMatch(/aria-current="page"[^>]*>Final · 4 papers</);
+    expect(links(chosen)).toEqual(expect.arrayContaining([["Open Upcomer Exam", "/courses/course-a/exam?exam=final"], ["Generate a Mock Exam", "/courses/course-a/mock-exams?exam=final"]]));
+  });
+  it("the course page chooses the only type without asking, ignores an invalid one, and shows no choice without types", async () => {
+    vi.mocked(getExamTypeChoices).mockResolvedValue([finalChoice]);
+    expect(links(await courseHtml())).toEqual(expect.arrayContaining([["Open Upcomer Exam", "/courses/course-a/exam?exam=final"]]));
+    vi.mocked(getExamTypeChoices).mockResolvedValue([exam1, finalChoice]);
+    const invalid = await courseHtml({ exam: "midterm" });
+    expect(invalid).toContain("The exam in the address isn&#x27;t valid, so it was ignored.");
+    expect(links(invalid)).toEqual(expect.arrayContaining([["Open Upcomer Exam", "/courses/course-a/exam"]]));
+    vi.mocked(getExamTypeChoices).mockResolvedValue([]);
+    expect(await courseHtml()).not.toContain("Which exam are you studying for?");
+  });
+  it("the Upcomer Exam asks which exam first, instead of a mixed list, when there are several types", async () => {
+    vi.mocked(getExamTypeChoices).mockResolvedValue([exam1, finalChoice]);
+    const html = await examHtml();
+    expect(html).toContain("Which exam are you studying for?");
+    expect(links(html)).toEqual(expect.arrayContaining([["Exam 1 · 1 paper", "/courses/course-a/exam?exam=exam-1"], ["Final · 4 papers", "/courses/course-a/exam?exam=final"]]));
+    expect(mocks.getConsolidatedExam).not.toHaveBeenCalled();
+    expect(html).not.toContain("Explain the TCP three-way handshake.");
+    const invalid = await examHtml({ exam: "<b>final</b>" });
+    expect(invalid).toContain("The exam in the address isn&#x27;t valid, so it was ignored.");
+    expect(invalid).not.toContain("<b>final</b>");
+    expect(mocks.getConsolidatedExam).not.toHaveBeenCalled();
+  });
+  it("the Upcomer Exam counts only the chosen type, with a switch to the other types", async () => {
+    vi.mocked(getExamTypeChoices).mockResolvedValue([exam1, finalChoice]);
+    const html = await examHtml({ exam: "final" });
+    expect(mocks.getConsolidatedExam).toHaveBeenCalledWith(course.id, "FINAL");
+    expect(html).toContain("3 distinct questions from 6 previous exams");
+    expect(html).toMatch(/aria-current="page"[^>]*>Final · 4 papers</);
+    expect(links(html)).toEqual(expect.arrayContaining([["Exam 1 · 1 paper", "/courses/course-a/exam?exam=exam-1"]]));
+  });
+  it("chooses the only type without asking, and shows no switch", async () => {
+    vi.mocked(getExamTypeChoices).mockResolvedValue([finalChoice]);
+    const html = await examHtml();
+    expect(mocks.getConsolidatedExam).toHaveBeenCalledWith(course.id, "FINAL");
+    expect(html).not.toContain("Which exam are you studying for?");
+    expect(html).toContain("Explain the TCP three-way handshake.");
   });
 });

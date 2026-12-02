@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const { getCourseById, addCourseAction } = vi.hoisted(() => ({ getCourseById: vi.fn(), addCourseAction: vi.fn() }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/courses", () => ({ getCourseById }));
 vi.mock("@/lib/my-courses-actions", () => ({ addCourseAction }));
 import CoursePage from "@/app/courses/[courseId]/page";

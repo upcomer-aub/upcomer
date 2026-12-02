@@ -112,6 +112,12 @@ describe("reportQuestionAction", () => {
     // shows the outcome in that question's card and scrolls back to it.
     expect(location).toBe("/courses/course-a/exam?reported=1&at=3#question-3");
   });
+  it("comes back to the exam type the report was made in, and drops a value that isn't one", async () => {
+    expect(await redirectedTo(reportQuestionAction(form({ courseId: "course-a", position: "3", exam: "exam-1", ...valid })))).toBe("/courses/course-a/exam?exam=exam-1&reported=1&at=3#question-3");
+    resetRateLimits();
+    tx.questionReport.findFirst.mockResolvedValue({ id: "report-0" });
+    expect(await redirectedTo(reportQuestionAction(form({ courseId: "course-a", position: "3", exam: "quiz", ...valid })))).toBe("/courses/course-a/exam?report_error=duplicate&at=3#question-3");
+  });
   it("returns a refusal to the reported question too", async () => {
     tx.questionReport.findFirst.mockResolvedValue({ id: "report-0" });
     const location = await redirectedTo(reportQuestionAction(form({ courseId: "course-a", position: "5", ...valid })));

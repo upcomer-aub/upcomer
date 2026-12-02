@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { examTypeFromSlug, examTypeSlug } from "@/lib/file-metadata-rules";
 import { markQuestion } from "@/lib/question-progress";
 
 // A student marks a question of the Upcomer Exam done or undoes the mark (US-21), and comes back to the same question, in
@@ -15,6 +16,9 @@ export async function markQuestionAction(formData: FormData) {
   const position = Number(formData.get("position"));
   const valid = Number.isInteger(position) && position > 0;
   const query = new URLSearchParams();
+  // The chosen exam type comes back only as a known slug, never as what the form sent.
+  const exam = examTypeFromSlug(formData.get("exam"));
+  if (exam) query.set("exam", examTypeSlug(exam));
   if (formData.get("order") === "personal") query.set("order", "personal");
   if (!result.ok) query.set("progress_error", result.error);
   else if (valid) query.set("at", String(position));

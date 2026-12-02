@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   getQuestionBank: vi.fn(), getQuestionBankFilterOptions: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/question-bank", async importOriginal => ({
   ...(await importOriginal<typeof import("@/lib/question-bank")>()),
   getQuestionBank: mocks.getQuestionBank, getQuestionBankFilterOptions: mocks.getQuestionBankFilterOptions,

@@ -33,10 +33,11 @@ export function ReportNotice({ reported, error }: { reported?: string; error?: s
 export type CardReportNotice = { position: number; reported?: string; error?: string };
 // Set when the viewer can report a question (US-23): logged in, on the course's exam. `reported`: the questions the
 // student already has an open report of, shown without the form (fix list S3).
-type ReportTarget = { courseId: string; notice?: CardReportNotice; reported?: ReadonlySet<string> } | null | undefined;
+// `exam`: the chosen exam type's slug (?exam=final), which the forms keep when they come back to the page.
+type ReportTarget = { courseId: string; exam?: string; notice?: CardReportNotice; reported?: ReadonlySet<string> } | null | undefined;
 // Set when the viewer is a logged-in student (US-21): the course, the questions they marked done, and whether the page
 // shows their personal order (US-28).
-type ProgressTarget = { courseId: string; done: ReadonlySet<string>; personal?: boolean } | null | undefined;
+type ProgressTarget = { courseId: string; exam?: string; done: ReadonlySet<string>; personal?: boolean } | null | undefined;
 // Set when the page links each question to its step-by-step walkthrough (US-51); the walkthrough page asks visitors to log in.
 // `only`: without AI, the source questions that have a stored walkthrough, the only ones linked (fix list L3); null or
 // missing links every question.
@@ -60,11 +61,11 @@ function Question({ question, report, progress, walkthrough }: { question: ExamQ
       <Link href={`/courses/${encodeURIComponent(walkthrough.courseId)}/questions/${encodeURIComponent(question.sourceQuestionId)}/walkthrough`} aria-label={`Step-by-step walkthrough of question ${question.position}`}>Step-by-step walkthrough</Link>{" "}
       <span className="muted">(AI-generated)</span>
     </p>}
-    {progress && <MarkDoneForm courseId={progress.courseId} groupId={question.id} position={question.position} done={progress.done.has(question.id)} personal={progress.personal} />}
+    {progress && <MarkDoneForm courseId={progress.courseId} groupId={question.id} position={question.position} done={progress.done.has(question.id)} personal={progress.personal} exam={progress.exam} />}
     {report?.notice?.position === question.position && <ReportNotice reported={report.notice.reported} error={report.notice.error} />}
     {report && (report.reported?.has(question.id)
       ? report.notice?.position !== question.position && <p className="muted">You reported this question. An admin will check it.</p>
-      : <ReportQuestionForm courseId={report.courseId} groupId={question.id} position={question.position} />)}
+      : <ReportQuestionForm courseId={report.courseId} groupId={question.id} position={question.position} exam={report.exam} />)}
   </li>;
 }
 

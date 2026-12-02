@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { getCourseById, getCourseExams, getCourseMaterials } = vi.hoisted(() => ({
   getCourseById: vi.fn(), getCourseExams: vi.fn(), getCourseMaterials: vi.fn(),
 }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/courses", () => ({ getCourseById, getCourseExams, getCourseMaterials }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 import CoursePage from "@/app/courses/[courseId]/page";

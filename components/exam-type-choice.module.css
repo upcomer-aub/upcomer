@@ -1,0 +1,7 @@
+/* "Which exam are you studying for?": one link per exam type, the chosen one marked (like the order switch). */
+.choice { margin: 1rem 0; }
+.choice h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.options { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.options a { display: inline-block; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface); padding: .4rem .85rem; color: var(--text); font-weight: 600; text-decoration: none; }
+.options a:hover { border-color: var(--link); color: var(--link); }
+.options a[aria-current="page"] { border-color: var(--link); background: var(--tint); color: var(--link); }

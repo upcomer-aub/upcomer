@@ -7,7 +7,8 @@ vi.mock("@/lib/db", () => ({ db: {
 } }));
 vi.mock("@/lib/logger", () => ({ logError: mocks.logError }));
 // The real question bank service runs on the mocked database, so these tests also cover the hand-off from it.
-import { fullQuestionText, getConsolidatedExam } from "@/lib/consolidated-exam";
+import { fullQuestionText, getConsolidatedExam, orderForExamType } from "@/lib/consolidated-exam";
+import { tierFor } from "@/lib/likelihood-tiers";
 
 const course = { id: "course-a", code: "EECE350", name: "Computer Networks" };
 const paper = (id: string, year: number | null, term: string | null = "Fall") =>
@@ -148,5 +149,47 @@ describe("getConsolidatedExam", () => {
     await expect(getConsolidatedExam(course.id)).rejects.toThrow("down");
     expect(mocks.logError).toHaveBeenCalledTimes(1);
     expect(mocks.logError).toHaveBeenCalledWith("question_bank_retrieval_failed", expect.objectContaining({ courseId: course.id, errorType: "PrismaClientKnownRequestError" }));
+  });
+});
+
+describe("the Upcomer Exam for one exam type", () => {
+  // Course-wide, g1 is the most frequent (3 papers) and g4 the least; in the two Final papers it's the other way round.
+  const typed = [
+    group("g1", 1, "Explain the TCP three-way handshake.", [["p2023", 1], ["p2024", 1], ["p2025", 1]]),
+    group("g2", 2, "Define a socket.", [["p2023", 2], ["p2024", 2]]),
+    group("g4", 4, "Explain ARP.", [["p2025", 2], ["p2026", 1]]),
+  ];
+  beforeEach(() => {
+    mocks.findGroups.mockResolvedValue(typed);
+    // The database answers with that type's papers only.
+    mocks.findFiles.mockResolvedValue(coursePapers("p2025", "p2026"));
+  });
+  it("reads only that type's papers", async () => {
+    await getConsolidatedExam(course.id, "FINAL");
+    expect(mocks.findFiles.mock.calls[0][0].where).toMatchObject({ courseId: course.id, category: "EXAM", status: "PUBLISHED", examType: "FINAL" });
+    await getConsolidatedExam(course.id);
+    expect(mocks.findFiles.mock.calls[1][0].where).not.toHaveProperty("examType");
+  });
+  it("counts and orders by that type's papers only, numbers down that order, and keeps each question's ID", async () => {
+    const exam = await getConsolidatedExam(course.id, "FINAL");
+    expect(exam.totalPapers).toBe(2);
+    // g2 was never asked in a Final; g4 was asked in both Finals, so it comes before g1 (one Final).
+    expect(exam.questions.map(question => [question.id, question.position, question.paperCount, question.totalPapers, question.papers.map(paper => paper.id)])).toEqual([
+      ["g4", 1, 2, 2, ["p2026", "p2025"]],
+      ["g1", 2, 1, 2, ["p2025"]],
+    ]);
+    // The tiers follow the type's counts (2 of 2, 1 of 2), not the course's (2 of 4, 3 of 4).
+    expect(exam.questions.map(question => question.tier)).toEqual([tierFor(2, 2), tierFor(1, 2)]);
+    expect(exam.lowConfidence).toBe(true);
+  });
+  it("keeps the course ranking without a type", async () => {
+    mocks.findFiles.mockResolvedValue(coursePapers("p2023", "p2024", "p2025", "p2026"));
+    const exam = await getConsolidatedExam(course.id);
+    expect(exam.questions.map(question => [question.id, question.paperCount])).toEqual([["g1", 3], ["g2", 2], ["g4", 2]]);
+  });
+  it("orders by that type's paper count, then its newest paper, then the course ranking", () => {
+    const item = (rank: number, years: Array<number | null>) => ({ rank, papers: years.map(year => ({ year })) });
+    expect(orderForExamType([item(1, [2020]), item(2, [2024, 2023]), item(3, [2025]), item(4, [null]), item(5, [2025])]).map(question => question.rank))
+      .toEqual([2, 3, 5, 1, 4]);
   });
 });

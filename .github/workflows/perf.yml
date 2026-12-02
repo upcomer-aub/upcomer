@@ -21,10 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.read.outputs.kind }}
+      shards: ${{ steps.read.outputs.shards }}
+      start_at: ${{ steps.read.outputs.start_at }}
     steps:
       - uses: actions/checkout@v4
+      # The step-up test may split its students across 1 to 4 runners; they all start at one time, 6 minutes from now,
+      # which leaves each runner time to install. One runner starts as soon as it is ready.
       - id: read
-        run: echo "kind=$(jq -r .kind perf/request.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "kind=$(jq -r .kind perf/request.json)" >> "$GITHUB_OUTPUT"
+          runners=$(jq -r '[[(.runners // 1), 1] | max, 4] | min' perf/request.json)
+          echo "shards=$(jq -cn --argjson n "$runners" '[range($n)]')" >> "$GITHUB_OUTPUT"
+          if [ "$runners" -gt 1 ]; then echo "start_at=$(( ($(date +%s) + 360) * 1000 ))"; else echo "start_at=0"; fi >> "$GITHUB_OUTPUT"
 
   overhead:
     needs: request
@@ -112,4 +120,84 @@ jobs:
         with:
           name: perf-${{ needs.request.outputs.kind }}
           path: perf-output/
+          retention-days: 30
+
+  stepup:
+    needs: request
+    if: needs.request.outputs.kind == 'stepup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.request.outputs.shards) }}
+    env:
+      JMETER_VERSION: 5.6.3
+      # Thousands of JMeter threads: more heap, smaller stacks.
+      HEAP: -Xms1g -Xmx8g -Xss256k -XX:MaxMetaspaceSize=256m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # archive.apache.org is throttled (over 10 minutes for one download), so the checked file is kept between runs and
+      # Apache's CDN is tried first. The checksum always comes from Apache and is always checked.
+      - uses: actions/cache@v4
+        with:
+          path: jmeter.tgz
+          key: jmeter-${{ env.JMETER_VERSION }}
+      - name: Install JMeter
+        run: |
+          name="jmeter/binaries/apache-jmeter-${JMETER_VERSION}.tgz"
+          curl -fsSL -o jmeter.tgz.sha512 "https://archive.apache.org/dist/$name.sha512"
+          if ! echo "$(cut -d' ' -f1 jmeter.tgz.sha512)  jmeter.tgz" | sha512sum -c - 2>/dev/null; then
+            curl -fsSL --max-time 300 -o jmeter.tgz "https://dlcdn.apache.org/$name" || curl -fsSL -o jmeter.tgz "https://archive.apache.org/dist/$name"
+          fi
+          echo "$(cut -d' ' -f1 jmeter.tgz.sha512)  jmeter.tgz" | sha512sum -c -
+          tar xzf jmeter.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-jmeter-${JMETER_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: This runner
+        run: echo "Runner $RUNNER_NAME, $(nproc) CPUs, $(free -g | awk '/Mem:/{print $2}') GB" >> "$GITHUB_STEP_SUMMARY"
+      - run: npx tsx perf/stepup.ts run
+        env:
+          PERF_STUDENT_PASSWORD: ${{ secrets.PERF_STUDENT_PASSWORD }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          START_AT: ${{ needs.request.outputs.start_at }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-stepup-shard-${{ matrix.shard }}
+          path: perf-output/
+          retention-days: 30
+
+  stepup-merge:
+    needs: [request, stepup]
+    if: always() && needs.request.outputs.kind == 'stepup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: perf-stepup-shard-*
+          path: perf-output/
+          merge-multiple: true
+      - run: npx tsx perf/stepup.ts merge
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-stepup
+          path: perf-output/load-*.json
           retention-days: 30

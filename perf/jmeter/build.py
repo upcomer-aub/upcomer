@@ -105,9 +105,10 @@ VISIT = (
 THINK = ('<GaussianRandomTimer guiclass="GaussianRandomTimerGui" testclass="GaussianRandomTimer" testname="Think time">'
          f'{sp("ConstantTimer.delay", "${__P(think,3000)}")}{sp("RandomTimer.range", "1000")}</GaussianRandomTimer><hashTree/>')
 
-# Thread N is student perf-00N; perf:seed makes 200, so a step can have at most 200 students.
+# Thread N is student perf-00N, counted from the property `first` (default 1), so runners that share a step play different
+# students. perf:seed makes PERF_SEED_USERS of them, so a step can have at most that many.
 STUDENT = ('<JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="This student">' + sp("scriptLanguage", "groovy")
-           + sp("cacheKey", "true") + sp("script", 'vars.put("user", String.format("perf-%03d", ctx.getThreadNum() + 1)); '
+           + sp("cacheKey", "true") + sp("script", 'vars.put("user", String.format("perf-%03d", ctx.getThreadNum() + Integer.parseInt(props.get("first") ?: "1"))); '
                                          'vars.put("course", props.get("course") ?: "course-eece350"); vars.put("code", props.get("code") ?: "EECE350")')
            + '</JSR223PreProcessor><hashTree/>')
 
@@ -135,7 +136,7 @@ PLAN = ('<?xml version="1.0" encoding="UTF-8"?>\n<!--\n'
         '  Upcomer load test (Task 4). Written by perf/jmeter/build.py; do not edit by hand. Run by perf/load.ts on a GitHub Actions\n'
         '  runner against the perf environment only. Each virtual student logs in once (perf-NNN, made by npm run perf:seed), then\n'
         '  loops: catalog search, course pages, question bank, advice, My Courses, their mock exam, a "Save progress" form and an\n'
-        '  autosave, pausing about think ms before each request. Every page checks its status and its content. Properties: host, users, rampup, duration, think,\n'
+        '  autosave, pausing about think ms before each request. Every page checks its status and its content. Properties: host, users, first, rampup, duration, think,\n'
         '  autosave (the action ID perf/load.ts finds), course, code. The password comes from PERF_STUDENT_PASSWORD in the environment.\n-->\n'
         '<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>'
         '<TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Upcomer students">' + bp("TestPlan.functional_mode", False)

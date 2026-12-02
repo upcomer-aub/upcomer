@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { perfName, perfUrl, seedAllowed, seedUsers } from "../../perf/guard";
 import { csvFields, parseJtl, summarizeStep } from "../../perf/jtl";
 import { dataSafety, recovery, type Tick } from "../../perf/recovery";
+import { busyShare, cpuTimes, GRACE_SECONDS, measured, memoryShare, rampSeconds, REST_MS, schedule, shareOf } from "../../perf/stepup-plan";
 
 describe("what the perf tools may touch", () => {
   it("refuses the live site and anything not clearly perf", () => {
@@ -71,5 +72,30 @@ describe("data safety", () => {
   it("fails when a confirmed save is lost", () => {
     expect(dataSafety([save("a", "saved"), save("b", "saved")], "a").intact).toBe(false);
     expect(dataSafety([save("a", "saved")], null).intact).toBe(false);
+  });
+});
+
+describe("the step-up test's arithmetic", () => {
+  it("splits a step's students across runners without overlap", () => {
+    expect(shareOf(1000, 0, 1)).toEqual({ users: 1000, first: 1 });
+    const shares = [0, 1, 2].map(shard => shareOf(1001, shard, 3));
+    expect(shares).toEqual([{ users: 334, first: 1 }, { users: 334, first: 335 }, { users: 333, first: 669 }]);
+    expect(shares.reduce((sum, share) => sum + share.users, 0)).toBe(1001);
+  });
+  it("ramps at most 10 students a second and measures only after the ramp", () => {
+    expect(rampSeconds(100)).toBe(30);
+    expect(rampSeconds(3000)).toBe(300);
+    const [first, second] = schedule([300, 400], 1_000_000, 180);
+    expect(first.measureFrom).toBe(1_000_000 + (30 + GRACE_SECONDS) * 1000);
+    expect(first.measureTo - first.measureFrom).toBe(180_000);
+    expect(second.startsAt).toBe(first.endsAt + REST_MS);
+    const sample = (at: number) => ({ at, elapsed: 100, label: "page: course", code: "200", ok: true, failure: "" });
+    expect(measured([sample(first.measureFrom - 1), sample(first.measureFrom), sample(first.measureTo)], first)).toHaveLength(1);
+  });
+  it("reads the runner's CPU and memory from /proc", () => {
+    const before = cpuTimes("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3");
+    const after = cpuTimes("cpu  250 0 250 800 100 0 0 0 0 0\n");
+    expect(busyShare(before, after)).toBeCloseTo(0.75);
+    expect(memoryShare("MemTotal:       16000 kB\nMemFree:  1000 kB\nMemAvailable:    4000 kB\n")).toBeCloseTo(0.75);
   });
 });

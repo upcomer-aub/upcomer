@@ -102,7 +102,7 @@ async function merge() {
   for (const count of users) {
     const window = first.steps.find(step => step.users === count)!.window;
     const samples: Sample[] = [];
-    for (const shard of shards) samples.push(...measured(parseJtl(await readFile(path.join("perf-output", `${name}-${count}-shard${shard.shard}.jtl`), "utf8")), window));
+    for (const shard of shards) for (const sample of measured(parseJtl(await readFile(path.join("perf-output", `${name}-${count}-shard${shard.shard}.jtl`), "utf8")), window)) samples.push(sample);
     const missing = missingLabels(samples.map(sample => sample.label));
     if (missing.length) throw new Error(`At ${count} students the measured minutes never reached: ${missing.join(", ")}.`);
     const own = shards.map(shard => shard.steps.find(step => step.users === count)!);

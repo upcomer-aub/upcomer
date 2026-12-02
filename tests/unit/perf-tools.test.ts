@@ -99,3 +99,12 @@ describe("the step-up test's arithmetic", () => {
     expect(memoryShare("MemTotal:       16000 kB\nMemFree:  1000 kB\nMemAvailable:    4000 kB\n")).toBeCloseTo(0.75);
   });
 });
+
+describe("a long step", () => {
+  it("summarises 200,000 samples without running out of stack", () => {
+    const samples = Array.from({ length: 200_000 }, (_, index) => ({ at: index * 10, elapsed: 100, label: "page: course", code: "200", ok: true, failure: "" }));
+    const step = summarizeStep(275, samples);
+    expect(step.requests).toBe(200_000);
+    expect(step.perSecond).toBeCloseTo(200_000 / 1999.99, 0);
+  });
+});

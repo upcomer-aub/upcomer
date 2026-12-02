@@ -43,7 +43,10 @@ const stats = (samples: Sample[]) => {
 export function summarizeStep(users: number, samples: Sample[]) {
   const steady = samples.filter(sample => !sample.label.startsWith("login:"));
   const pages = steady.filter(sample => sample.label.startsWith("page:"));
-  const span = steady.length > 1 ? (Math.max(...steady.map(sample => sample.at)) - Math.min(...steady.map(sample => sample.at))) / 1000 : 0;
+  // A loop, not Math.max(...): a 30-minute step has over 100,000 samples, too many arguments for one call.
+  let first = Infinity, last = -Infinity;
+  for (const sample of steady) { first = Math.min(first, sample.at); last = Math.max(last, sample.at); }
+  const span = steady.length > 1 ? (last - first) / 1000 : 0;
   const all = stats(steady), page = stats(pages);
   const labels = [...new Set(samples.map(sample => sample.label))].sort().map(label => ({ label, ...stats(samples.filter(sample => sample.label === label)) }));
   const failures: Record<string, number> = {};

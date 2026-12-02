@@ -107,6 +107,18 @@ export function historicalMarkingRubric(item: { matchedPoints: string[]; missedP
 export const creditOf = (marking: { outcome: MarkOutcomeName; matchedPoints: string[]; missedPoints: string[] }) =>
   marking.outcome === "NO_KEY" ? null : marking.matchedPoints.length / Math.max(1, marking.matchedPoints.length + marking.missedPoints.length);
 
+// What a submitted exam says about its marking (fix list M3): chosen from the outcomes, so it never claims answers were
+// marked against keys that do not exist.
+export function markingSummary(outcomes: MarkOutcomeName[]) {
+  const answered = outcomes.filter(outcome => outcome !== "UNANSWERED").length;
+  const marked = outcomes.filter(outcome => outcome === "CORRECT" || outcome === "PARTIAL" || outcome === "INCORRECT").length;
+  const noKey = outcomes.filter(outcome => outcome === "NO_KEY").length;
+  if (!answered) return "You left every question blank, so there was nothing to mark.";
+  if (!marked) return "None of your answers could be marked yet: no question you answered has an answer key.";
+  const rest = noKey ? `; ${noKey} had no answer key yet, so ${noKey === 1 ? "it was" : "they were"} not marked` : "";
+  return `${marked} of ${answered} ${answered === 1 ? "answer was" : "answers were"} marked against the answer keys${rest}.`;
+}
+
 // The learning event a marked question records: correct only when every key point is covered. NO_KEY records nothing.
 export const eventCorrect = (outcome: MarkOutcomeName) => (outcome === "NO_KEY" ? null : outcome === "CORRECT");
 

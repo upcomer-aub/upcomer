@@ -1,1 +1,1 @@
-{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "stepup", "note": "Step-up: 300 to 3000 students, 3 minutes measured after each ramp, 3 s ± 1 s before each request; stops at the first step that misses a target." }
+{ "kind": "stepup", "url": "https://upcomer-perf-perf.up.railway.app", "name": "search-500", "steps": [500], "note": "Narrowing N between 400 (met) and 600 (missed): 500 students." }

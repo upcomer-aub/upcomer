@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { LoginForm } from "@/components/login-form";
 import { safeNext } from "@/lib/auth";
-import { logInAction } from "@/lib/auth-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     {registered && <p className="notice" role="status">Account created. Log in to continue.</p>}
     {reset && <p className="notice" role="status">Your password was changed. Log in with your new password.</p>}
     {error && <p className="notice error" role="alert">{messages[error] ?? messages.unexpected}</p>}
-    <form className="card form" action={logInAction}>
-      {next && <input type="hidden" name="next" value={next} />}
-      <label className="field"><span>Email</span><input type="email" name="email" autoComplete="email" required /></label>
-      <label className="field"><span>Password</span><input type="password" name="password" autoComplete="current-password" required /></label>
-      <button className="button button-lg" type="submit">Log in</button>
-    </form>
+    <LoginForm next={next} failed={Boolean(error)} />
     <p className="muted auth-switch"><Link href="/forgot-password">Forgot password?</Link></p>
     <p className="muted auth-switch">No account yet? <Link href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>Create one</Link>.</p>
   </div></div>;

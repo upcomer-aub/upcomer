@@ -215,7 +215,18 @@ Every experiment runs on the `perf` environment. The failure is caused by hand i
 
 The probe checks every 5 s, so every time is exact to about 5 s. The health endpoint is public and says only ok or fail; which dependency failed is in the `HealthCheck` table and on the Performance page.
 
-**Soak test:** 30 minutes at about half the breaking point's users. p95, error rate and the server's memory should stay flat; CPU and memory are read from Railway at the start and the end.
+### Soak test
+
+275 students (half of N) for 30 minutes after a 30 s ramp, the same loop and pauses as the concurrency test ([run 46926083551](https://github.com/upcomer-aub/upcomer/actions/runs/46926083551), `perf/results/soak.json`, app `6dcc6af` code). 158,330 requests, **0 errors**.
+
+| Window | Requests/s | p50 | p95 | p99 | Errors |
+| --- | --- | --- | --- | --- | --- |
+| Start (minutes 0–5) | 87.4 | 114 ms | 179 ms | 266 ms | 0% |
+| Middle (minutes 12.5–17.5) | 88.3 | 112 ms | 170 ms | 214 ms | 0% |
+| End (minutes 25–30) | 87.9 | 112 ms | 166 ms | 209 ms | 0% |
+| Whole 30 minutes | 88.0 | 113 ms | 170 ms | 214 ms | 0% |
+
+**Nothing climbed:** per 5 minutes, p95 was 179, 167, 171, 170, 167 and 166 ms; the first window is the only higher one, the warm-up after the ramp. Requests per second held at 87–88.5. Not measured: perf's memory during the soak window (Railway showed 0.43 GB at most across the whole concurrency climb, at up to 600 students), and the runner's CPU (the summary step crashed on the 160,000 samples after the run, a bug in the summary since fixed; the requests were all recorded).
 
 **AI unavailable:** with the AI features switched off, each AI page should say the feature is unavailable and every other page should work.
 

@@ -1,0 +1,123 @@
+{
+  "name": "soak",
+  "measuredAt": "2026-12-02T17:02:01Z",
+  "commit": "3d18b0336a845e47dc1fcadad3e2ef6663b2420c",
+  "run": "https://github.com/upcomer-aub/upcomer/actions/runs/46926083551",
+  "users": 275,
+  "minutes": 30,
+  "note": "Half of N (550). 30 minutes measured after a 30 s ramp; 3 s ± 1 s before each request. p95 and errors stayed flat: nothing climbed. Perf memory was not read for the soak window; Railway showed 0.43 GB at most over the concurrency climb.",
+  "windows": [
+    {
+      "name": "whole 30 min",
+      "from": "2026-12-02T16:31:55.416Z",
+      "to": "2026-12-02T17:01:55.416Z",
+      "requests": 158330,
+      "perSecond": 88,
+      "p50": 113,
+      "p95": 170,
+      "p99": 214,
+      "errorRate": 0
+    },
+    {
+      "name": "start (min 0-5)",
+      "from": "2026-12-02T16:31:55.416Z",
+      "to": "2026-12-02T16:36:55.416Z",
+      "requests": 26203,
+      "perSecond": 87.4,
+      "p50": 114,
+      "p95": 179,
+      "p99": 266,
+      "errorRate": 0
+    },
+    {
+      "name": "middle (min 12.5-17.5)",
+      "from": "2026-12-02T16:44:25.416Z",
+      "to": "2026-12-02T16:49:25.416Z",
+      "requests": 26475,
+      "perSecond": 88.3,
+      "p50": 112,
+      "p95": 170,
+      "p99": 214,
+      "errorRate": 0
+    },
+    {
+      "name": "end (min 25-30)",
+      "from": "2026-12-02T16:56:55.416Z",
+      "to": "2026-12-02T17:01:55.416Z",
+      "requests": 26378,
+      "perSecond": 87.9,
+      "p50": 112,
+      "p95": 166,
+      "p99": 209,
+      "errorRate": 0
+    }
+  ],
+  "fiveMinutes": [
+    {
+      "name": "min 0-5",
+      "from": "2026-12-02T16:31:55.416Z",
+      "to": "2026-12-02T16:36:55.416Z",
+      "requests": 26203,
+      "perSecond": 87.4,
+      "p50": 114,
+      "p95": 179,
+      "p99": 266,
+      "errorRate": 0
+    },
+    {
+      "name": "min 5-10",
+      "from": "2026-12-02T16:36:55.416Z",
+      "to": "2026-12-02T16:41:55.416Z",
+      "requests": 26368,
+      "perSecond": 87.9,
+      "p50": 113,
+      "p95": 167,
+      "p99": 206,
+      "errorRate": 0
+    },
+    {
+      "name": "min 10-15",
+      "from": "2026-12-02T16:41:55.416Z",
+      "to": "2026-12-02T16:46:55.416Z",
+      "requests": 26389,
+      "perSecond": 88,
+      "p50": 113,
+      "p95": 171,
+      "p99": 219,
+      "errorRate": 0
+    },
+    {
+      "name": "min 15-20",
+      "from": "2026-12-02T16:46:55.416Z",
+      "to": "2026-12-02T16:51:55.416Z",
+      "requests": 26538,
+      "perSecond": 88.5,
+      "p50": 113,
+      "p95": 170,
+      "p99": 215,
+      "errorRate": 0
+    },
+    {
+      "name": "min 20-25",
+      "from": "2026-12-02T16:51:55.416Z",
+      "to": "2026-12-02T16:56:55.416Z",
+      "requests": 26454,
+      "perSecond": 88.2,
+      "p50": 112,
+      "p95": 167,
+      "p99": 205,
+      "errorRate": 0
+    },
+    {
+      "name": "min 25-30",
+      "from": "2026-12-02T16:56:55.416Z",
+      "to": "2026-12-02T17:01:55.416Z",
+      "requests": 26378,
+      "perSecond": 87.9,
+      "p50": 112,
+      "p95": 166,
+      "p99": 209,
+      "errorRate": 0
+    }
+  ]
+}

@@ -20,6 +20,8 @@ const db = vi.hoisted(() => {
 });
 const consolidated = vi.hoisted(() => ({ getConsolidatedExam: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db }));
+// A course whose papers have no exam type: no "Which exam?" choice, every paper counts (as before exam types).
+vi.mock("@/lib/exam-type-choice", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/exam-type-choice")>()), getExamTypeChoices: vi.fn(async () => []) }));
 vi.mock("@/lib/consolidated-exam", () => consolidated);
 // Generated practice questions (US-44) are covered in mock-exam-generated.test.ts; here the student has none.
 vi.mock("@/lib/practice-generation", () => ({ getGeneratedPracticeQuestions: vi.fn(async () => []) }));
@@ -96,7 +98,7 @@ describe("createMockExam (US-45)", () => {
 
   it("builds the exam only from the course it was asked for", async () => {
     await createMockExam("user-1", input());
-    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1");
+    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1", null);
     expect(db.courseFile.findMany.mock.calls[0][0].where).toMatchObject({ courseId: "course-1" });
   });
 
@@ -538,5 +540,60 @@ describe("timed mock exams (US-48)", () => {
       db.mockExam.findFirst.mockResolvedValue(stored({ ...untimed }));
       expect(await getMockExam("user-1", "mock-1")).toMatchObject({ locked: false, questions: [question], remainingMs: null });
     });
+  });
+});
+
+describe("mock exams by exam type", () => {
+  const final = { type: "FINAL" as const, slug: "final", label: "Final", papers: 2 };
+  const exam1 = { type: "EXAM_1" as const, slug: "exam-1", label: "Exam 1", papers: 1 };
+  const choices = async (items: Array<typeof final | typeof exam1>) => {
+    const { getExamTypeChoices } = await import("@/lib/exam-type-choice");
+    vi.mocked(getExamTypeChoices).mockResolvedValue(items);
+  };
+  afterEach(() => choices([]));
+
+  it("draws the questions only from the chosen type's papers, and stores the type", async () => {
+    await choices([exam1, final]);
+    expect(await createMockExam("user-1", input({ examType: "FINAL" }))).toMatchObject({ ok: true });
+    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1", "FINAL");
+    expect(db.mockExam.create.mock.calls[0][0].data).toMatchObject({ examType: "FINAL" });
+    expect(logError).toHaveBeenCalledWith("mock_exam_created", expect.objectContaining({ examType: "FINAL" }));
+  });
+
+  it("refuses a missing type, or one the course has no papers of, and makes nothing", async () => {
+    await choices([exam1, final]);
+    for (const examType of ["", "MIDTERM", "QUIZ", "final"]) {
+      expect(await createMockExam("user-1", input({ examType }))).toEqual({ ok: false, error: "exam_type_invalid" });
+    }
+    expect(consolidated.getConsolidatedExam).not.toHaveBeenCalled();
+    expect(db.mockExam.create).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith("mock_exam_refused", expect.objectContaining({ reason: "exam_type_invalid" }));
+  });
+
+  it("counts every paper, with no type stored, in a course whose papers have no type", async () => {
+    expect(await createMockExam("user-1", input())).toMatchObject({ ok: true });
+    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1", null);
+    expect(db.mockExam.create.mock.calls[0][0].data).toMatchObject({ examType: null });
+  });
+
+  it("lets a version of an exam made before exam types keep counting every paper", async () => {
+    await choices([final]);
+    const result = await createMockExam("user-1", { ...input(), examType: "" }, { originalId: "mock-0", avoid: { ids: new Set(), texts: new Set() } });
+    expect(result).toMatchObject({ ok: true });
+    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1", null);
+  });
+
+  it("gives the form only the chosen type's topics and counts", async () => {
+    await getMockExamOptions("course-1", undefined, "FINAL");
+    expect(consolidated.getConsolidatedExam).toHaveBeenCalledWith("course-1", "FINAL");
+  });
+
+  it("reads each exam's type with it, for its title", async () => {
+    db.mockExam.findFirst.mockResolvedValueOnce(null);
+    await getMockExam("user-1", "mock-1");
+    expect(db.mockExam.findFirst.mock.calls[0][0].select).toMatchObject({ examType: true });
+    db.mockExam.findMany.mockResolvedValueOnce([]);
+    await listMyMockExams("user-1", "course-1");
+    expect(db.mockExam.findMany.mock.calls[0][0].select).toMatchObject({ examType: true });
   });
 });

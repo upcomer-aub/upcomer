@@ -19,6 +19,8 @@ export const examTypeSlug = (type: OfferedExamType) => EXAM_TYPES.find(item => i
 // The type of a slug from an address, or null for anything else (case and surrounding spaces don't matter).
 export const examTypeFromSlug = (slug: unknown): OfferedExamType | null =>
   typeof slug === "string" ? EXAM_TYPES.find(item => item.slug === slug.trim().toLowerCase())?.value ?? null : null;
+// One exam choice with how many papers it has ("Final · 4 papers"), for "Which exam are you studying for?".
+export const examChoiceLabel = (choice: { label: string; papers: number }) => `${choice.label} · ${choice.papers} ${choice.papers === 1 ? "paper" : "papers"}`;
 
 export const YEAR_MIN = 1950;
 export const latestYear = (now = new Date()) => now.getFullYear() + 1;

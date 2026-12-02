@@ -1,6 +1,8 @@
 import { MockExamDifficulty, MockExamMix, MockExamStatus, Prisma } from "@prisma/client";
 import { fullQuestionText, getConsolidatedExam } from "@/lib/consolidated-exam";
 import { db } from "@/lib/db";
+import { getExamTypeChoices } from "@/lib/exam-type-choice";
+import type { OfferedExamType } from "@/lib/file-metadata-rules";
 import { PUBLISHED_FILES } from "@/lib/file-visibility";
 import { getLearningProfile, questionTopic, type LearningProfile } from "@/lib/learning-profile";
 import { errorCode, logError } from "@/lib/logger";
@@ -41,9 +43,10 @@ const SAVE_TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
 
 const errorType = (error: unknown) => (error instanceof Error ? error.name : "Unknown");
 
-// Every question the course's published papers can give, with its topic. Only published papers count (US-13).
-export async function buildPool(courseId: string): Promise<PoolQuestion[]> {
-  const exam = await getConsolidatedExam(courseId);
+// Every question the course's published papers can give, with its topic. Only published papers count (US-13). With an exam
+// type, only that type's papers count (the Upcomer Exam for that type).
+export async function buildPool(courseId: string, examType?: OfferedExamType | null): Promise<PoolQuestion[]> {
+  const exam = await getConsolidatedExam(courseId, examType);
   const paperIds = [...new Set(exam.questions.flatMap(question => question.papers.map(paper => paper.id)))];
   const papers = paperIds.length ? await db.courseFile.findMany({ where: { id: { in: paperIds }, courseId, ...PUBLISHED_FILES }, select: { id: true, topic: true } }) : [];
   const topics = new Map(papers.map(paper => [paper.id, paper.topic]));
@@ -73,23 +76,38 @@ async function generatedCandidates(userId: string, courseId: string): Promise<So
 
 // Each generated question's source question's group in the pool, by its paper count (US-47 ranks generated questions by
 // it, since they appeared in no paper). A source outside the pool is left unknown, which the rules count as one paper.
-async function withSourcePaperCounts(items: SourcedCandidate[], pool: PoolQuestion[]): Promise<GeneratedCandidate[]> {
+// For one exam type (`onlyInPool`), a generated question whose source isn't in that type's pool is left out instead.
+async function withSourcePaperCounts(items: SourcedCandidate[], pool: PoolQuestion[], onlyInPool = false): Promise<GeneratedCandidate[]> {
   const ids = [...new Set(items.map(item => item.sourceQuestionId))];
   const sources = ids.length ? await db.question.findMany({ where: { id: { in: ids } }, select: { id: true, groupId: true } }) : [];
   const groups = new Map(sources.map(source => [source.id, source.groupId]));
   const counts = new Map(pool.map(question => [question.id, question.paperCount]));
-  return items.map(item => {
+  return items.flatMap(item => {
     const group = groups.get(item.sourceQuestionId);
     const count = group ? counts.get(group) : undefined;
-    return count === undefined ? withoutSource(item) : { ...withoutSource(item), sourcePaperCount: count };
+    if (count === undefined) return onlyInPool ? [] : [withoutSource(item)];
+    return [{ ...withoutSource(item), sourcePaperCount: count }];
   });
 }
 
+// Which exam type a mock exam is for (`examType`: the enum value from the form). It has to be one of the course's choices
+// (lib/exam-type-choice.ts). A course whose papers have no type has no choice: the exam counts every paper (null). An
+// alternative version (`isVersion`) keeps its original's type, which is null for an exam made before exam types.
+async function examTypeFor(courseId: string, examType: string | undefined, isVersion: boolean): Promise<{ ok: true; type: OfferedExamType | null } | { ok: false }> {
+  const choices = await getExamTypeChoices(courseId);
+  const raw = (examType ?? "").trim();
+  if (!raw) return choices.length === 0 || isVersion ? { ok: true, type: null } : { ok: false };
+  const choice = choices.find(item => item.type === raw);
+  return choice ? { ok: true, type: choice.type } : { ok: false };
+}
+
 // The topics a student can build an exam from, with how many questions each has, for the form. With a student, also how
-// many generated practice questions they have for this course.
-export async function getMockExamOptions(courseId: string, userId?: string): Promise<MockExamOptions> {
+// many generated practice questions they have for this course. With an exam type, only that type's questions count.
+export async function getMockExamOptions(courseId: string, userId?: string, examType?: OfferedExamType | null): Promise<MockExamOptions> {
   try {
-    const [pool, generated] = await Promise.all([buildPool(courseId), userId ? generatedCandidates(userId, courseId) : Promise.resolve([])]);
+    const [pool, items] = await Promise.all([buildPool(courseId, examType), userId ? generatedCandidates(userId, courseId) : Promise.resolve([])]);
+    // For one exam type, only the generated questions based on that type's questions count.
+    const generated = examType && items.length ? await withSourcePaperCounts(items, pool, true) : items;
     const topics = new Map<string, { key: string; label: string; count: number }>();
     for (const question of pool) {
       if (!question.topicKey || !question.topic) continue;
@@ -104,7 +122,7 @@ export async function getMockExamOptions(courseId: string, userId?: string): Pro
   }
 }
 
-export type CreateMockExamInput = { courseId: string; length: string; difficulty: string; topics: string[]; includeGenerated?: boolean; timeLimit?: string };
+export type CreateMockExamInput = { courseId: string; length: string; difficulty: string; topics: string[]; includeGenerated?: boolean; timeLimit?: string; examType?: string };
 // `difficultyApplied` is false when an EASY, MEDIUM or HARD exam needed every matching past-paper question, so the
 // difficulty could not choose between them.
 export type CreateMockExamResult = { ok: true; id: string; difficultyApplied: boolean; length: number } | { ok: false; error: MockExamError; available?: number };
@@ -124,10 +142,13 @@ export async function alternativeVersionFits(userId: string, input: CreateMockEx
   const parsed = parseMockExamConfig(input);
   if (!parsed.ok) return null;
   const { config } = parsed;
+  // A version keeps its original's exam type (as createMockExam with a version); one that is no longer a choice refuses (null).
+  const scope = await examTypeFor(input.courseId, input.examType, true);
+  if (!scope.ok) return null;
   // The pool and the generated candidates are independent reads, so they run together (one round trip less).
-  const [pool, items] = await Promise.all([buildPool(input.courseId), config.includeGenerated ? generatedCandidates(userId, input.courseId) : Promise.resolve([])]);
+  const [pool, items] = await Promise.all([buildPool(input.courseId, scope.type), config.includeGenerated ? generatedCandidates(userId, input.courseId) : Promise.resolve([])]);
   if (!pool.length) return { ok: false, error: "no_questions" };
-  const generated = items.map(withoutSource);
+  const generated = scope.type && items.length ? await withSourcePaperCounts(items, pool, true) : items.map(withoutSource);
   const selected = selectMockQuestions(pool, config, { generated, requireFullLength: true, exclude: excludedIds(pool, generated, avoid) });
   if (!selected.ok) return { ok: false, error: selected.error, available: selected.available };
   if (selected.length !== config.length) return { ok: false, error: "not_enough_questions", available: selected.length };
@@ -152,15 +173,19 @@ export async function createMockExam(userId: string, input: CreateMockExamInput,
   try {
     const course = await db.course.findUnique({ where: { id: input.courseId }, select: { id: true } });
     if (!course) return refuse("course_not_found");
-    const pool = await buildPool(course.id);
+    // Which exam it is for (Exam 1, Exam 2, Midterm or Final): the questions come only from that type's papers.
+    const scope = await examTypeFor(course.id, input.examType, Boolean(version));
+    if (!scope.ok) return refuse("exam_type_invalid");
+    const pool = await buildPool(course.id, scope.type);
     if (!pool.length) return refuse("no_questions");
     const weighting = (step: string, error: unknown) => logError("mock_exam_weighting_failed", { ...context, step, errorType: errorType(error) });
     let generated: GeneratedCandidate[] = [];
     if (config.includeGenerated) {
       const items = await generatedCandidates(userId, course.id);
-      generated = await withSourcePaperCounts(items, pool).catch(error => {
+      generated = await withSourcePaperCounts(items, pool, Boolean(scope.type)).catch(error => {
         weighting("generated_sources", error);
-        return items.map(withoutSource);
+        // Without the sources, one type's exam can't tell which generated questions belong to it, so it takes none.
+        return scope.type ? [] : items.map(withoutSource);
       });
     }
     let profile: LearningProfile | null = null;
@@ -188,7 +213,7 @@ export async function createMockExam(userId: string, input: CreateMockExamInput,
       data: {
         userId, courseId: course.id, topicKeys: config.topicKeys, topics: config.topicKeys.map(key => labels.get(key) ?? key),
         length: selected.length, requestedLength: selected.requested, difficulty: MockExamDifficulty[config.difficulty], includeGenerated: config.includeGenerated === true,
-        mixBasis, weakTopics: mixBasis === MockExamMix.PROFILE ? selected.weakTopics : [], timeLimitMinutes,
+        examType: scope.type, mixBasis, weakTopics: mixBasis === MockExamMix.PROFILE ? selected.weakTopics : [], timeLimitMinutes,
         ...(version ? { originalId: version.originalId } : {}),
         questions: {
           create: [
@@ -215,6 +240,7 @@ export async function createMockExam(userId: string, input: CreateMockExamInput,
       ...context, mockExamId: created.id, difficulty: config.difficulty, length: String(selected.length), requestedLength: String(selected.requested),
       topicCount: String(config.topicKeys.length), generatedCount: String(selected.generated.length), mixBasis, weakTopicCount: String(selected.weakTopics.length),
       ...(timeLimitMinutes !== null && { timeLimitMinutes: String(timeLimitMinutes) }),
+      ...(scope.type && { examType: scope.type }),
       ...(version ? { originalId: version.originalId } : {}),
     });
     return { ok: true, id: created.id, difficultyApplied: selected.narrowed || config.difficulty === "MIXED", length: selected.length };
@@ -258,7 +284,7 @@ export async function getMockExam(userId: string, mockExamId: string, includeAiE
     const exam = await db.mockExam.findFirst({
       where: { id: mockExamId, userId },
       select: {
-        id: true, courseId: true, length: true, requestedLength: true, difficulty: true, topics: true, includeGenerated: true, mixBasis: true, weakTopics: true,
+        id: true, courseId: true, length: true, requestedLength: true, difficulty: true, topics: true, includeGenerated: true, mixBasis: true, weakTopics: true, examType: true,
         status: true, createdAt: true, submittedAt: true, timeLimitMinutes: true, startedAt: true, deadlineAt: true, timedOut: true,
         markedAt: true,
         questions: {
@@ -298,7 +324,7 @@ export async function listMyMockExams(userId: string, courseId: string) {
     return await db.mockExam.findMany({
       where: { userId, courseId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: MOCK_EXAM_LIST_LIMIT,
       select: {
-        id: true, length: true, difficulty: true, topics: true, includeGenerated: true, status: true, createdAt: true, submittedAt: true,
+        id: true, length: true, difficulty: true, topics: true, includeGenerated: true, examType: true, status: true, createdAt: true, submittedAt: true,
         markedAt: true, timeLimitMinutes: true, startedAt: true, timedOut: true,
       },
     });

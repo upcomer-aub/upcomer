@@ -1,6 +1,8 @@
 // Mock exam rules shared by the server, the actions, and the browser form (US-45): limits, messages, and the types of the
 // question selection. The selection itself is in lib/mock-exam-mix.ts (server only). No database access here.
 
+import type { ExamType } from "@prisma/client";
+import { examTypeLabel } from "@/lib/file-metadata-rules";
 import type { Rubric } from "@/lib/generated-rubric-rules";
 import { isTimeLimit, MOCK_EXAM_TIME_LIMITS, TIME_UP_NOTICE } from "@/lib/mock-exam-timing";
 
@@ -31,7 +33,7 @@ export const DIFFICULTY_HELP = "Difficulty is estimated from each question's len
 
 export type MockExamError =
   | "course_not_found" | "no_questions" | "topic_invalid" | "length_invalid" | "difficulty_invalid" | "time_limit_invalid" | "not_enough_questions" | "rate_limited"
-  | "unexpected";
+  | "exam_type_invalid" | "unexpected";
 // `time_up`: the exam's time ran out (US-48), so nothing was saved. `not_started`: a timed exam before Start was pressed.
 export type SittingError = "not_found" | "already_submitted" | "answer_too_long" | "time_up" | "not_started" | "unexpected";
 
@@ -47,6 +49,7 @@ export function mockExamMessage(error: string, available?: number) {
     case "not_enough_questions": return available ? `Only ${available} ${available === 1 ? "question matches" : "questions match"} your topics. Choose more topics.`
       : "No question matches your topics, so a mock exam can't be made. Choose more topics.";
     case "rate_limited": return "You have generated a lot of mock exams in a short time. Wait a while and try again.";
+    case "exam_type_invalid": return "Choose which exam this mock exam is for.";
     default: return "Your mock exam could not be made. Please try again.";
   }
 }
@@ -104,7 +107,8 @@ export function sittingMessage(error: string) {
 // `generated` is how many of the student's generated practice questions (US-44) an exam could use; 0 for a visitor.
 export type MockExamOptions = { total: number; topics: { key: string; label: string; count: number }[]; generated: number };
 // `timeLimit` is the minutes as typed, or "" for no time limit (US-48).
-export type MockExamFormValues = { length: string; difficulty: string; topics: string[]; includeGenerated: boolean; timeLimit?: string };
+// `examType`: which exam it is for (Exam 1, Exam 2, Midterm or Final, as the enum value), or "" in a course without types.
+export type MockExamFormValues = { length: string; difficulty: string; topics: string[]; includeGenerated: boolean; timeLimit?: string; examType?: string };
 
 // One question the exam can be drawn from: a question of the course's consolidated exam with its topic.
 export type PoolQuestion = {
@@ -184,3 +188,8 @@ export function complexityOf(text: string) {
   const parts = text.split("\n").filter(line => line.trim()).length || 1;
   return text.length + 80 * (parts - 1);
 }
+
+// A mock exam's title: which exam it is for and its length ("Mock Final · 10 questions"). An exam made before exam types,
+// or in a course whose papers have none, is "Mock Exam".
+export const mockExamTitle = (exam: { examType: ExamType | null; length: number }) =>
+  exam.examType ? `Mock ${examTypeLabel(exam.examType)} · ${exam.length} ${exam.length === 1 ? "question" : "questions"}` : "Mock Exam";

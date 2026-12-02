@@ -7,7 +7,7 @@ import { checkAlternativeVersion, getMockExamVersions } from "@/lib/mock-exam-ve
 import { requireUser } from "@/lib/auth";
 import { getCourseById } from "@/lib/courses";
 import { getMockExam } from "@/lib/mock-exams";
-import { DIFFICULTY_LABELS, mixMessage, parsePositions, SAME_QUESTIONS_NOTE, shorterMessage, sittingMessage, tooLongMessage } from "@/lib/mock-exam-rules";
+import { DIFFICULTY_LABELS, mixMessage, mockExamTitle, parsePositions, SAME_QUESTIONS_NOTE, shorterMessage, sittingMessage, tooLongMessage } from "@/lib/mock-exam-rules";
 import { TIME_UP_NOTICE, timeLimitLabel } from "@/lib/mock-exam-timing";
 import { markMockExam } from "@/lib/mock-marking";
 
@@ -42,7 +42,7 @@ export default async function MockExamPage({ params, searchParams }: {
   const mix = mixMessage(exam.mixBasis, exam.weakTopics);
   // Fix list U2: which answers were too long, when the others were saved.
   const tooLong = error === "answer_too_long" ? parsePositions(q) : [];
-  return <><Link className="back" href={`/courses/${courseId}/mock-exams`}>← Back to Mock Exams</Link><span className="eyebrow">{course.code}</span><h1>Mock Exam</h1>
+  return <><Link className="back" href={`/courses/${courseId}/mock-exams`}>← Back to Mock Exams</Link><span className="eyebrow">{course.code}</span><h1>{mockExamTitle(exam)}</h1>
     <p className="muted">{exam.length} questions · {DIFFICULTY_LABELS[exam.difficulty]} · {exam.topics.length ? exam.topics.join(", ") : "All topics"}{exam.includeGenerated ? " · with generated questions" : ""}{exam.timeLimitMinutes !== null ? ` · Timed, ${timeLimitLabel(exam.timeLimitMinutes)}` : ""}</p>
     {mix && <p className="muted" data-testid="mock-mix">{mix}</p>}
     {shorter && <p className="notice" role="status">{shorter}</p>}

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { COUNTED_EXAM_PAPERS } from "@/lib/file-visibility";
-import { EXAM_TYPES, examTypeFromSlug, type OfferedExamType } from "@/lib/file-metadata-rules";
+import { EXAM_TYPES, examChoiceLabel, examTypeFromSlug, type OfferedExamType } from "@/lib/file-metadata-rules";
 import { logError } from "@/lib/logger";
 
 // "Which exam are you studying for?": the exam types a course's papers can be studied by. A choice is offered only for the
@@ -42,6 +42,7 @@ export function resolveExamChoice(choices: ExamChoice[], param?: string | string
   return choice ? { mode: "type", choice } : { mode: "choose", invalid: true };
 }
 
-export const examChoiceLabel = (choice: ExamChoice) => `${choice.label} · ${choice.papers} ${choice.papers === 1 ? "paper" : "papers"}`;
+// The label is in lib/file-metadata-rules.ts, so the browser forms can use it too (this file reads the database).
+export { examChoiceLabel };
 // The ?exam= part of a link for the chosen type, or nothing.
 export const examQuery = (state: ExamChoiceState) => (state.mode === "type" ? `exam=${state.choice.slug}` : "");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { selectMockQuestions } from "@/lib/mock-exam-mix";
-import { cleanAnswer, complexityOf, formLengthBounds, mockExamMessage, parseMockExamConfig, parsePositions, tooLongMessage, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
+import { cleanAnswer, complexityOf, formLengthBounds, mockExamMessage, mockExamTitle, parseMockExamConfig, parsePositions, tooLongMessage, type MockConfig, type PoolQuestion } from "@/lib/mock-exam-rules";
 
 const question = (index: number, over: Partial<PoolQuestion> = {}): PoolQuestion => ({
   id: `g${index}`, position: index, text: "x".repeat(index * 10), paperCount: 1, totalPapers: 8,
@@ -174,5 +174,14 @@ describe("formLengthBounds", () => {
     // Never below the shortest exam.
     expect(formLengthBounds({ total: 1, generated: 0 })).toEqual({ defaultLength: 3, max: 3 });
     expect(formLengthBounds({ total: 0, generated: 0 })).toEqual({ defaultLength: 3, max: 3 });
+  });
+});
+
+describe("mockExamTitle", () => {
+  it("names the exam it is for and its length, or stays \"Mock Exam\" without a type", () => {
+    expect(mockExamTitle({ examType: "FINAL", length: 10 })).toBe("Mock Final · 10 questions");
+    expect(mockExamTitle({ examType: "EXAM_1", length: 1 })).toBe("Mock Exam 1 · 1 question");
+    expect(mockExamTitle({ examType: null, length: 10 })).toBe("Mock Exam");
+    expect(mockExamMessage("exam_type_invalid")).toBe("Choose which exam this mock exam is for.");
   });
 });

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import { createMockExam, saveMockExam, startMockExam } from "@/lib/mock-exams";
+import { mockExamMinDelayMs } from "@/lib/mock-exam-timing";
 import type { MockExamError, MockExamFormValues, SittingError } from "@/lib/mock-exam-rules";
 import { markMockExam } from "@/lib/mock-marking";
 
@@ -14,6 +15,7 @@ const field = (formData: FormData, name: string) => String(formData.get(name) ??
 // back in the state, so the form keeps them. On success the student goes straight to the exam; `same=1` tells the exam
 // page that the difficulty could not choose between the questions.
 export async function createMockExamAction(_previous: MockExamFormState, formData: FormData): Promise<MockExamFormState> {
+  const started = Date.now();
   const courseId = field(formData, "courseId");
   const route = `/courses/${encodeURIComponent(courseId)}/mock-exams`;
   const user = await requireUser(route);
@@ -24,6 +26,9 @@ export async function createMockExamAction(_previous: MockExamFormState, formDat
   };
   const result = await createMockExam(user.id, { courseId, ...values });
   if (!result.ok) return { status: "error", error: result.error, available: result.available, values };
+  // A made exam opens only after MOCK_EXAM_MIN_DELAY_MS in all (default 0: at once); a refusal answers at once.
+  const wait = mockExamMinDelayMs() - (Date.now() - started);
+  if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
   redirect(`${route}/${encodeURIComponent(result.id)}${result.difficultyApplied ? "" : "?same=1"}`);
 }
 

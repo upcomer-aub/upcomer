@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseMockExamConfig, sittingMessage, mockExamMessage } from "@/lib/mock-exam-rules";
 import {
   acceptsSave, crossedWarning, deadlineFrom, finishesNow, FINISH_TOLERANCE_MS, formatTimeLeft, isExpired, isTimeLimit, MOCK_EXAM_GRACE_MS, MOCK_EXAM_TIME_LIMITS,
+  MOCK_EXAM_MAX_DELAY_MS, mockExamMinDelayMs,
   oldestOpenDeadline, suggestedTimeLimit, TIME_UP_NOTICE, timeLeftMs, timeLimitLabel, timerLevel,
 } from "@/lib/mock-exam-timing";
 
@@ -139,5 +140,16 @@ describe("the countdown", () => {
     expect(sittingMessage("time_up")).toBe(TIME_UP_NOTICE);
     expect(sittingMessage("already_submitted")).not.toBe(TIME_UP_NOTICE);
     expect(sittingMessage("not_started")).toBe("Start the exam before you answer.");
+  });
+});
+
+describe("MOCK_EXAM_MIN_DELAY_MS", () => {
+  it("is 0 (no wait) unless set to a whole number of milliseconds above 0, and at most 30 seconds", () => {
+    expect(mockExamMinDelayMs({})).toBe(0);
+    for (const value of ["", " ", "0", "-500", "abc", "1.5", "3s"]) expect(mockExamMinDelayMs({ MOCK_EXAM_MIN_DELAY_MS: value }), value).toBe(0);
+    expect(mockExamMinDelayMs({ MOCK_EXAM_MIN_DELAY_MS: "3000" })).toBe(3000);
+    expect(mockExamMinDelayMs({ MOCK_EXAM_MIN_DELAY_MS: " 2500 " })).toBe(2500);
+    expect(mockExamMinDelayMs({ MOCK_EXAM_MIN_DELAY_MS: "600000" })).toBe(MOCK_EXAM_MAX_DELAY_MS);
+    expect(MOCK_EXAM_MAX_DELAY_MS).toBe(30_000);
   });
 });

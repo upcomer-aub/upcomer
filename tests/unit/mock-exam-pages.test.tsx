@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // The mock exam pages and their actions (US-45): the form with its settings, the student's own exams, the sitting flow,
@@ -407,6 +407,29 @@ describe("the mock exam actions (US-45)", () => {
     expect(mocks.createMockExam.mock.calls[0][1]).toMatchObject({ timeLimit: "45" });
     mocks.createMockExam.mockResolvedValue({ ok: false, error: "time_limit_invalid" });
     expect(await createMockExamAction(state, form({ courseId: "course-a", length: "6", difficulty: "HARD", timeLimit: "7" }))).toMatchObject({ status: "error", error: "time_limit_invalid", values: { timeLimit: "7" } });
+  });
+  describe("with MOCK_EXAM_MIN_DELAY_MS", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); delete process.env.MOCK_EXAM_MIN_DELAY_MS; });
+    it("opens a made exam only after the set time", async () => {
+      process.env.MOCK_EXAM_MIN_DELAY_MS = "3000";
+      const run = createMockExamAction(state, form({ courseId: "course-a", length: "6", difficulty: "HARD" }));
+      const settled = expect(run).rejects.toThrow("NEXT_REDIRECT /courses/course-a/mock-exams/mock-1");
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(mocks.createMockExam).toHaveBeenCalledOnce();
+      expect(mocks.redirect).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await settled;
+      expect(mocks.redirect).toHaveBeenCalledOnce();
+    });
+    it("opens it at once when unset, and gives a refusal back at once", async () => {
+      await expect(createMockExamAction(state, form({ courseId: "course-a", length: "6", difficulty: "HARD" }))).rejects.toThrow("NEXT_REDIRECT");
+      expect(vi.getTimerCount()).toBe(0);
+      process.env.MOCK_EXAM_MIN_DELAY_MS = "3000";
+      mocks.createMockExam.mockResolvedValue({ ok: false, error: "not_enough_questions", available: 4 });
+      expect(await createMockExamAction(state, form({ courseId: "course-a", length: "9", difficulty: "EASY" }))).toMatchObject({ status: "error", error: "not_enough_questions" });
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
   it("starts the session student's timed exam and comes back to it (US-48)", async () => {
     mocks.startMockExam.mockResolvedValue({ ok: true, started: true });

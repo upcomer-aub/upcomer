@@ -346,6 +346,10 @@ section.card.share-card > .share-card-text { flex: 1 1 16rem; margin-bottom: 0; 
 .feature-grid > :nth-child(4), div.list > article:nth-child(4) { animation-delay: 150ms; }
 .feature-grid > :nth-child(n+5), div.list > article:nth-child(n+5) { animation-delay: 200ms; }
 
+/* A busy button: a small ring before its pending text (the text always says what is happening; reduced motion stops the turn). */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+
 /* ---------- Small screens ---------- */
 @media (max-width: 600px) {
   :root { --gutter: 1rem; }

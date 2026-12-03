@@ -59,3 +59,13 @@ export function crossedWarning(previousMs: number, ms: number): string | null {
 
 export const TIME_UP_NOTICE = "Time is up — your answers were submitted automatically.";
 export const TIME_UP_UNSAVED_NOTICE = "Time is up. Your last changes could not reach the server, so the answers saved before were submitted.";
+
+// How long a successful "Generate mock exam" takes at least before the exam opens, so the form visibly works for a moment.
+// MOCK_EXAM_MIN_DELAY_MS, in milliseconds: unset, empty, or not a whole number above 0 means 0 (no wait); at most 30 seconds.
+// Read on the server only (the action).
+export const MOCK_EXAM_MAX_DELAY_MS = 30_000;
+export function mockExamMinDelayMs(env: Record<string, string | undefined> = process.env) {
+  const raw = env.MOCK_EXAM_MIN_DELAY_MS?.trim();
+  const value = raw ? Number(raw) : 0;
+  return Number.isInteger(value) && value > 0 ? Math.min(value, MOCK_EXAM_MAX_DELAY_MS) : 0;
+}
